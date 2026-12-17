@@ -22,7 +22,10 @@ import {
   SeasonDetail,
   SeasonsTag,
   SyncRun,
-  SyncTag
+  SyncTag,
+  MessageChannels,
+  MessageFilters,
+  MessageSearchResult
 } from "#domain/Api"
 import { Effect, Layer, Schema } from "effect"
 import { Query } from "effect/ui"
@@ -254,6 +257,62 @@ export class ListUsers extends Query.Service<ListUsers>()("gfh/ListUsers", {
   }))
 }
 
+const messageQuery = (f: MessageFilters, offset: number) => {
+  const join = (list: ReadonlyArray<string>) => list.join(",")
+  const sort = f.sort === "oldest"
+    ? { sort_by: "timestamp", sort_order: "asc" }
+    : f.sort === "relevance"
+    ? { sort_by: "relevance", sort_order: null }
+    : { sort_by: "timestamp", sort_order: "desc" }
+  return query({
+    content: f.content.trim(),
+    author_id: join(f.author_id),
+    mentions: join(f.mentions),
+    replied_to_user_id: join(f.replied_to_user_id),
+    channel_id: join(f.channel_id),
+    has: join(f.has),
+    embed_type: join(f.embed_type),
+    author_type: join(f.author_type),
+    link_hostname: f.link_hostname,
+    attachment_extension: f.attachment_extension,
+    attachment_filename: f.attachment_filename,
+    embed_provider: f.embed_provider,
+    pinned: f.pinned,
+    mention_everyone: f.mention_everyone,
+    include_nsfw: f.include_nsfw ? "true" : null,
+    after: f.after,
+    before: f.before,
+    slop: f.slop,
+    ...sort,
+    offset: offset === 0 ? null : offset
+  })
+}
+
+/** Searches the server's messages, in the channels I can read. */
+export class SearchMessages extends Query.Service<SearchMessages>()("gfh/SearchMessages", {
+  args: { filters: MessageFilters, offset: Schema.Number, attempt: Schema.Number },
+  success: MessageSearchResult,
+  error: ApiError,
+  staleTime: "1 minute"
+}) {
+  static readonly layer = this.toLayer(Effect.gen(function*() {
+    const api = yield* Api
+    return ({ filters, offset }) => api.request("GET", `/api/messages/search${messageQuery(filters, offset)}`, MessageSearchResult)
+  }))
+}
+
+/** The text channels I can read, for the search's channel filter. */
+export class ListMessageChannels extends Query.Service<ListMessageChannels>()("gfh/ListMessageChannels", {
+  success: MessageChannels,
+  error: ApiError,
+  staleTime: "5 minutes"
+}) {
+  static readonly layer = this.toLayer(Effect.gen(function*() {
+    const api = yield* Api
+    return () => api.request("GET", "/api/messages/channels", MessageChannels)
+  }))
+}
+
 /** Every query the app reads, over the HTTP `Api`. */
 export const QueriesLayer = Layer.mergeAll(
   GetMe.layer,
@@ -271,5 +330,7 @@ export const QueriesLayer = Layer.mergeAll(
   TestRule.layer,
   ListSyncRuns.layer,
   ListDatasets.layer,
-  ListUsers.layer
+  ListUsers.layer,
+  SearchMessages.layer,
+  ListMessageChannels.layer
 ).pipe(Layer.provide(Api.layer))

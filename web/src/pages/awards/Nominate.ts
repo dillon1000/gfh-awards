@@ -1,6 +1,6 @@
 import { Nominate, WithdrawNomination } from "#api/commands"
 import { ListMembers } from "#api/queries"
-import { Award, Member, Nominee } from "#domain/Api"
+import { Award, DiscordMessage, Member, Nominee } from "#domain/Api"
 import { memberName, nomineeTypeOf, subjectName, textMaxOf } from "#domain/awards"
 import { Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
@@ -8,7 +8,9 @@ import { Command, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { ToastProvider } from "effect/ui/kit"
 import { MemberLine, SubjectView } from "../../components/common.ts"
+import { MessageCard } from "../../components/DiscordMessage.ts"
 import { MemberSearch } from "../../components/MemberSearch.ts"
+import { MessageSearch } from "../../components/MessageSearch.ts"
 import { PeoplePicker } from "../../components/PeoplePicker.ts"
 import { Button, IconButton } from "../../ui/Button.ts"
 import { Field, Textarea } from "../../ui/Field.ts"
@@ -17,7 +19,7 @@ import { Segmented } from "../../ui/Segmented.ts"
 import { Spinner } from "../../ui/Skeleton.ts"
 import { toast } from "../../ui/Toast.ts"
 
-const Mode = Schema.Literals(["member", "entry"])
+const Mode = Schema.Literals(["member", "entry", "message"])
 
 const NominateMessage = UiSchema.TaggedEnum({
   SwitchedMode: { mode: Mode },
@@ -27,6 +29,10 @@ const NominateMessage = UiSchema.TaggedEnum({
   EditedReason: { text: Schema.String },
   EditedWriteIn: { text: Schema.String },
   LinkedPeople: { members: Schema.Array(Member) },
+  OpenedSearch: {},
+  ClosedSearch: {},
+  PickedMessage: { message: DiscordMessage },
+  ClearedMessage: {},
   Submitted: {},
   Nominated: { name: Schema.String },
   Failed: { message: Schema.String },
@@ -45,6 +51,8 @@ export const NominatePanel = Html.component({
     reason: Schema.String,
     writeIn: Schema.String,
     linked: Schema.Array(Member),
+    message: Schema.NullOr(DiscordMessage),
+    searching: Schema.Boolean,
     saving: Schema.Boolean,
     error: Schema.NullOr(Schema.String)
   }),
@@ -58,12 +66,14 @@ export const NominatePanel = Html.component({
   }
 }).make({
   init: ($) => ({
-    mode: nomineeTypeOf($.props.award) === "entry" ? "entry" as const : "member" as const,
+    mode: nomineeTypeOf($.props.award) === "entry" ? "entry" as const : nomineeTypeOf($.props.award) === "message" ? "message" as const : "member" as const,
     q: "",
     picked: null,
     reason: "",
     writeIn: "",
     linked: [],
+    message: null,
+    searching: false,
     saving: false,
     error: null
   }),
@@ -78,21 +88,35 @@ export const NominatePanel = Html.component({
       EditedReason: ({ text }) => $.evolve({ reason: text }),
       EditedWriteIn: ({ text }) => $.evolve({ writeIn: text, error: null }),
       LinkedPeople: ({ members }) => $.evolve({ linked: members, error: null }),
+      OpenedSearch: () => $.evolve({ searching: true }),
+      ClosedSearch: () => $.evolve({ searching: false }),
+      PickedMessage: ({ message }) => $.evolve({ message, searching: false, error: null }),
+      ClearedMessage: () => $.evolve({ message: null }),
       Submitted: () => {
         const { mode, picked, writeIn, reason } = $.model
         if (mode === "member" && picked === null) return $.evolve({ error: "Pick someone first." })
+        const msg = $.model.message
+        if (mode === "message" && msg === null) return $.evolve({ error: "Find a message first." })
+        if (mode === "message" && msg !== null && msg.author.id === $.props.viewerId && !award.allow_self_nomination) {
+          return $.evolve({ error: "You can't nominate your own message here." })
+        }
         if (mode === "entry" && writeIn.trim() === "") return $.evolve({ error: "Write something first." })
         if (mode === "entry" && writeIn.length > textMaxOf(award)) return $.evolve({ error: `Keep it under ${textMaxOf(award)} characters.` })
         if (mode === "member" && picked !== null && picked.id === $.props.viewerId && !award.allow_self_nomination) {
           return $.evolve({ error: "You can't nominate yourself here." })
         }
-        const name = mode === "member" && picked !== null ? memberName(picked) : `“${writeIn.trim()}”`
+        const name = mode === "member" && picked !== null
+          ? memberName(picked)
+          : mode === "message" && msg !== null
+          ? `${msg.author.display_name ?? msg.author.username ?? "their"}'s message`
+          : `“${writeIn.trim()}”`
         return $.evolve({ saving: true, error: null }).run(
           Nominate.make({
             awardId: award.id,
             nomineeId: mode === "member" ? picked?.id ?? null : null,
             text: mode === "entry" ? writeIn.trim() : null,
             memberIds: mode === "entry" ? $.model.linked.map((m) => m.id) : [],
+            ...(mode === "message" && msg !== null ? { message: { id: msg.id, channel_id: msg.channel_id } } : {}),
             reason: reason.trim()
           }).pipe(Command.match({
             onSuccess: () => NominateMessage.Nominated({ name }),
@@ -101,7 +125,7 @@ export const NominatePanel = Html.component({
         )
       },
       Nominated: ({ name }) =>
-        $.evolve({ saving: false, picked: null, writeIn: "", linked: [], reason: "", q: "" })
+        $.evolve({ saving: false, picked: null, writeIn: "", linked: [], message: null, reason: "", q: "" })
           .send(ToastProvider, toast("success", `Nominated ${name}`)),
       Failed: ({ message }) => $.evolve({ saving: false, error: message }),
       ClickedWithdraw: ({ id, name }) =>
@@ -150,7 +174,7 @@ export const NominatePanel = Html.component({
         h.div.class("app-ballot-head-text").children(
           h.h2.class("ui-section").children("Nominate"),
           h.p.class("app-ballot-help").children(
-            type === "entry" ? "Write in something that deserves this." : type === "mixed" ? "Nominate a member, or write something in." : "Who deserves this? Add a reason if you like."
+            type === "entry" ? "Write in something that deserves this." : type === "message" ? "Find the Discord message that deserves this." : type === "mixed" ? "Nominate a member, or write something in." : "Who deserves this? Add a reason if you like."
           )
         ),
         h.span.class("app-count").children(left > 0 ? `${left} of ${award.nominations_per_voter} left` : "All used")
@@ -166,7 +190,23 @@ export const NominatePanel = Html.component({
           ],
           onChange: (value) => NominateMessage.SwitchedMode({ mode: value === "entry" ? "entry" : "member" })
         }),
-        model.mode === "member"
+        model.mode === "message"
+          ? Field(h, {
+            label: "Message",
+            id: "message-pick",
+            children: [
+              model.message !== null
+                ? h.div.class("app-picked-message").children(
+                  MessageCard(h, model.message, {
+                    compact: false,
+                    action: [Button(h, { size: "sm", variant: "ghost" }).on("click", NominateMessage.OpenedSearch()).children("Change")]
+                  })
+                )
+                : Button(h, { size: "md" }).class("app-find-message").attrs({ id: "message-pick", type: "button" })
+                  .on("click", NominateMessage.OpenedSearch()).children(Icon(h, "magnifying-glass", { size: 15 }), "Search messages")
+            ]
+          })
+          : model.mode === "member"
           ? Field(h, { label: "Member", id: "nominee-search", children: [memberPicker] })
           : Field(h, {
             label: "Write in",
@@ -201,6 +241,22 @@ export const NominatePanel = Html.component({
             .children(model.saving ? "Nominating…" : "Nominate")
         )
       ),
+      type === "message" && MessageSearch(h, {
+        key: "nominate-message-search",
+        props: {
+          open: model.searching,
+          title: "Nominate a message",
+          actionLabel: "Pick",
+          marked: nominees.flatMap((n) => n.entry?.message?.id ?? []),
+          markLabel: "Nominated",
+          blockedAuthor: award.allow_self_nomination ? null : h.props.viewerId,
+          blockedLabel: "Yours"
+        },
+        onEmit: {
+          Picked: ({ message }) => NominateMessage.PickedMessage({ message }),
+          Closed: () => NominateMessage.ClosedSearch()
+        }
+      }),
       mine.length > 0 && h.div.class("app-mine").children(
         h.p.class("app-col-title").children("Your nominations"),
         h.ul.class("app-mine-list").children(

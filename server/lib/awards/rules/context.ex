@@ -17,9 +17,12 @@ defmodule Awards.Rules.Context do
       "username" => m.username,
       "display_name" => Member.display_name(m),
       "nick" => m.nick,
-      "roles" => m.role_ids |> Enum.map(&roles_by_id[&1]) |> Enum.reject(&is_nil/1) |> Enum.map(& &1.name),
+      "roles" =>
+        m.role_ids |> Enum.map(&roles_by_id[&1]) |> Enum.reject(&is_nil/1) |> Enum.map(& &1.name),
       "role_ids" => m.role_ids,
       "member_ids" => [m.id],
+      "channel" => nil,
+      "posted_at" => nil,
       "joined_at" => m.joined_at && DateTime.to_iso8601(m.joined_at),
       "days_in_server" => days(m.joined_at, now),
       "account_age_days" => days(created_at(m.id), now),
@@ -38,12 +41,16 @@ defmodule Awards.Rules.Context do
                   in_guild ballots_cast logins)
 
   def entry(entry, extras) do
+    message = entry.message
+
     @member_keys
     |> Map.new(&{&1, nil})
     |> Map.merge(%{
       "id" => Awards.Seasons.Entry.nominee_id(entry),
-      "kind" => "entry",
-      "text" => entry.text,
+      "kind" => if(message, do: "message", else: "entry"),
+      "text" => if(message, do: message["content"], else: entry.text),
+      "channel" => message && message["channel_name"],
+      "posted_at" => message && message["timestamp"],
       "roles" => [],
       "role_ids" => [],
       "member_ids" => entry.member_ids || [],

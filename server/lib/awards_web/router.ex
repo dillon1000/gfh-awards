@@ -71,6 +71,8 @@ defmodule AwardsWeb.Router do
     pipe_through [:api, :guild_member]
 
     get "/members", MemberController, :index
+    get "/messages/search", MessageController, :search
+    get "/messages/channels", MessageController, :channels
     get "/members/:id", MemberController, :show
     get "/roles", MemberController, :roles
     get "/insights", InsightsController, :show

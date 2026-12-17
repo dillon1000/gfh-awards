@@ -14,17 +14,46 @@ defmodule AwardsWeb.FallbackController do
 
     message =
       details
-      |> Enum.map(fn {field, msgs} -> "#{Phoenix.Naming.humanize(field)} #{Enum.join(msgs, ", ")}" end)
+      |> Enum.map(fn {field, msgs} ->
+        "#{Phoenix.Naming.humanize(field)} #{Enum.join(msgs, ", ")}"
+      end)
       |> Enum.join(". ")
 
-    error(conn, 422, "invalid", message, if(position, do: Map.put(details, :position, position), else: details))
+    error(
+      conn,
+      422,
+      "invalid",
+      message,
+      if(position, do: Map.put(details, :position, position), else: details)
+    )
   end
 
   def call(conn, {:error, :not_found}), do: error(conn, 404, "not_found", "Not found.")
   def call(conn, {:error, :forbidden}), do: error(conn, 403, "forbidden", "Not allowed.")
 
-  def call(conn, {:error, code, message}) when code in [:invalid, :ineligible, :closed, :not_found] do
-    status = %{invalid: 422, ineligible: 403, closed: 409, not_found: 404}[code]
+  def call(conn, {:error, code, message})
+      when code in [
+             :invalid,
+             :ineligible,
+             :closed,
+             :not_found,
+             :forbidden,
+             :rate_limited,
+             :unavailable
+           ] do
+    status =
+      %{
+        invalid: 422,
+        ineligible: 403,
+        closed: 409,
+        not_found: 404,
+        forbidden: 403,
+        rate_limited: 429,
+        unavailable: 502
+      }[
+        code
+      ]
+
     error(conn, status, Atom.to_string(code), message)
   end
 

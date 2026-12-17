@@ -3,7 +3,7 @@ defmodule Awards.Voting do
 
   import Ecto.Query
 
-  alias Awards.{Accounts, Analytics, Members, Repo, Rules, Seasons}
+  alias Awards.{Accounts, Analytics, Members, Messages, Repo, Rules, Seasons}
   alias Awards.Members.Member
   alias Awards.Rules.Context
   alias Awards.Seasons.{Award, Ballot, BallotRevision, Entry, Nomination}
@@ -107,6 +107,10 @@ defmodule Awards.Voting do
   def resolve_one(id, award_id), do: resolve([id], award_id)[id]
 
   def display(%Member{} = m), do: Member.display_name(m)
+
+  def display(%Entry{message: %{} = m}),
+    do: "#{get_in(m, ["author", "display_name"]) || "That"}'s message"
+
   def display(%Entry{} = e), do: "\"#{String.slice(e.text, 0, 40)}\""
   def display(_), do: "That nominee"
 
@@ -197,11 +201,33 @@ defmodule Awards.Voting do
     end
   end
 
-  def nominee_check(%Entry{} = entry, voter_id, %Scope{} = s, _action) do
+  def nominee_check(%Entry{} = entry, voter_id, %Scope{} = s, action) do
+    self_allowed =
+      if action == :vote, do: s.award.allow_self_vote, else: s.award.allow_self_nomination
+
     cond do
-      not Award.entries?(s.award) -> {:error, "This award doesn't take write-ins."}
-      entry.hidden -> {:error, "That entry was removed."}
-      true -> run_nominee_rules(entry, voter_id, s)
+      not Award.entries?(s.award) ->
+        {:error, "This award doesn't take write-ins."}
+
+      Award.messages?(s.award) and not Entry.message?(entry) ->
+        {:error, "This award is for Discord messages."}
+
+      Entry.message?(entry) and not Award.messages?(s.award) ->
+        {:error, "This award doesn't take messages."}
+
+      entry.hidden ->
+        {:error, "That entry was removed."}
+
+      Entry.message?(entry) and voter_id != nil and voter_id in entry.member_ids and
+          not self_allowed ->
+        {:error,
+         if(action == :vote,
+           do: "You can't vote for your own message.",
+           else: "You can't nominate your own message."
+         )}
+
+      true ->
+        run_nominee_rules(entry, voter_id, s)
     end
   end
 
@@ -316,6 +342,9 @@ defmodule Awards.Voting do
         not Award.entries?(award) ->
           {:error, :invalid, "This award doesn't take write-ins."}
 
+        Award.messages?(award) ->
+          {:error, :invalid, "This award takes Discord messages, not write-ins."}
+
         normalized == "" ->
           {:error, :invalid, "Write something."}
 
@@ -392,6 +421,44 @@ defmodule Awards.Voting do
     end
   end
 
+  @doc """
+  Finds or creates the entry for a Discord message on this award. A new one is fetched from
+  Discord, which also checks that `user_id` can read the channel it's in.
+  """
+  def entry_for_message(%Award{} = award, message_id, channel_id, user_id) do
+    message_id = to_string(message_id)
+
+    cond do
+      not Award.messages?(award) ->
+        {:error, :invalid, "This award doesn't take messages."}
+
+      entry = Repo.get_by(Entry, award_id: award.id, message_id: message_id) ->
+        if entry.hidden,
+          do: {:error, :ineligible, "That message was removed."},
+          else: {:ok, entry}
+
+      true ->
+        with {:ok, snap} <- Messages.fetch_for(user_id, to_string(channel_id), message_id) do
+          snap = Messages.stringify(snap)
+
+          Repo.insert(
+            %Entry{
+              award_id: award.id,
+              text: Messages.label(snap),
+              normalized: "message " <> message_id,
+              created_by: user_id,
+              member_ids: Enum.reject([get_in(snap, ["author", "id"])], &is_nil/1),
+              message_id: message_id,
+              message: snap
+            },
+            on_conflict: :nothing
+          )
+
+          {:ok, Repo.get_by!(Entry, award_id: award.id, message_id: message_id)}
+        end
+    end
+  end
+
   defp linkable_members(nil), do: {:ok, []}
 
   defp linkable_members(ids) when is_list(ids) do
@@ -450,13 +517,21 @@ defmodule Awards.Voting do
         award_id: award.id,
         season_id: award.season_id,
         nominee_id: nominee_id,
-        kind: if(match?(%Entry{}, nominee), do: "entry", else: "member"),
+        kind:
+          case nominee do
+            %Entry{message_id: id} when is_binary(id) -> "message"
+            %Entry{} -> "entry"
+            _ -> "member"
+          end,
         has_reason: reason not in [nil, ""]
       })
 
       {:ok, nomination}
     end
   end
+
+  defp nominee_from_params(award, %{"message_id" => id} = params, user_id) when is_binary(id),
+    do: entry_for_message(award, id, params["channel_id"], user_id)
 
   defp nominee_from_params(award, %{"text" => text} = params, user_id)
        when is_binary(text) and not is_map_key(params, "nominee_id"),
@@ -470,7 +545,7 @@ defmodule Awards.Voting do
   end
 
   defp nominee_from_params(_award, _params, _user_id),
-    do: {:error, :invalid, "Send nominee_id or text."}
+    do: {:error, :invalid, "Send nominee_id, text or message_id."}
 
   def nominee_id(%Member{id: id}), do: id
   def nominee_id(%Entry{} = e), do: Entry.nominee_id(e)
@@ -679,6 +754,7 @@ defmodule Awards.Voting do
     Enum.reduce_while(choices, {:ok, []}, fn c, {:ok, acc} ->
       id = field(c, "nominee_id")
       text = field(c, "text")
+      message_id = field(c, "message_id")
 
       base = %{
         "rank" => field(c, "rank"),
@@ -690,6 +766,18 @@ defmodule Awards.Voting do
       cond do
         is_binary(id) and id != "" ->
           {:cont, {:ok, [Map.put(base, "nominee_id", id) | acc]}}
+
+        is_binary(message_id) and award.nominee_source == "open" ->
+          case entry_for_message(award, message_id, field(c, "channel_id"), user_id) do
+            {:ok, entry} ->
+              {:cont, {:ok, [Map.put(base, "nominee_id", Entry.nominee_id(entry)) | acc]}}
+
+            {:error, msg} when is_binary(msg) ->
+              {:halt, {:error, :invalid, msg}}
+
+            error ->
+              {:halt, error}
+          end
 
         is_binary(text) and award.nominee_source == "open" ->
           case entry_for_text(award, text, user_id) do

@@ -4,7 +4,7 @@ defmodule Awards.Seasons.Award do
 
   @methods ~w(plurality ranked approval score tier text)
   @sources ~w(any_member nominations fixed open)
-  @types ~w(member entry mixed)
+  @types ~w(member entry mixed message)
 
   @default_tiers [
     %{"key" => "S", "label" => "S", "points" => 5, "color" => "#ff7f7f"},
@@ -43,16 +43,47 @@ defmodule Awards.Seasons.Award do
   def tiers(%__MODULE__{tiers: []}), do: @default_tiers
   def tiers(%__MODULE__{tiers: tiers}), do: tiers
 
-  def entries?(%__MODULE__{nominee_type: t}), do: t in ["entry", "mixed"]
+  def entries?(%__MODULE__{nominee_type: t}), do: t in ["entry", "mixed", "message"]
   def members?(%__MODULE__{nominee_type: t}), do: t in ["member", "mixed"]
+  def messages?(%__MODULE__{nominee_type: t}), do: t == "message"
 
   def changeset(award, attrs) do
     award
-    |> cast(attrs, [:slug, :title, :description, :emoji, :position, :method, :ranked_mode, :max_choices, :score_max,
-      :tiers, :text_max_length, :nominee_type, :nominee_source, :min_nominations, :nominations_per_voter, :allow_self_vote, :allow_self_nomination])
-    |> Awards.Slug.drop_nils([:emoji, :position, :method, :ranked_mode, :max_choices, :score_max, :tiers,
-      :text_max_length, :nominee_type, :nominee_source, :min_nominations, :nominations_per_voter,
-      :allow_self_vote, :allow_self_nomination])
+    |> cast(attrs, [
+      :slug,
+      :title,
+      :description,
+      :emoji,
+      :position,
+      :method,
+      :ranked_mode,
+      :max_choices,
+      :score_max,
+      :tiers,
+      :text_max_length,
+      :nominee_type,
+      :nominee_source,
+      :min_nominations,
+      :nominations_per_voter,
+      :allow_self_vote,
+      :allow_self_nomination
+    ])
+    |> Awards.Slug.drop_nils([
+      :emoji,
+      :position,
+      :method,
+      :ranked_mode,
+      :max_choices,
+      :score_max,
+      :tiers,
+      :text_max_length,
+      :nominee_type,
+      :nominee_source,
+      :min_nominations,
+      :nominations_per_voter,
+      :allow_self_vote,
+      :allow_self_nomination
+    ])
     |> blank_description()
     |> Awards.Slug.ensure(:title)
     |> validate_required([:slug, :title, :method, :nominee_source])
@@ -62,13 +93,19 @@ defmodule Awards.Seasons.Award do
     |> validate_inclusion(:nominee_source, @sources)
     |> validate_inclusion(:nominee_type, @types)
     |> validate_inclusion(:ranked_mode, ~w(irv borda))
-    |> validate_number(:text_max_length, greater_than_or_equal_to: 10, less_than_or_equal_to: 1000)
+    |> validate_number(:text_max_length,
+      greater_than_or_equal_to: 10,
+      less_than_or_equal_to: 1000
+    )
     |> validate_tiers()
     |> validate_source()
     |> validate_number(:max_choices, greater_than_or_equal_to: 1, less_than_or_equal_to: 25)
     |> validate_number(:score_max, greater_than_or_equal_to: 2, less_than_or_equal_to: 10)
     |> validate_number(:min_nominations, greater_than_or_equal_to: 0)
-    |> validate_number(:nominations_per_voter, greater_than_or_equal_to: 0, less_than_or_equal_to: 25)
+    |> validate_number(:nominations_per_voter,
+      greater_than_or_equal_to: 0,
+      less_than_or_equal_to: 25
+    )
     |> normalize_choices()
     |> unique_constraint([:season_id, :slug])
   end
@@ -83,11 +120,20 @@ defmodule Awards.Seasons.Award do
         keys = Enum.map(cleaned, & &1["key"])
 
         cond do
-          tiers == [] -> cs
-          length(tiers) > 12 -> add_error(cs, :tiers, "can have at most 12 tiers")
-          Enum.any?(cleaned, &is_nil/1) -> add_error(cs, :tiers, "need a key, label and numeric points")
-          length(Enum.uniq(keys)) != length(keys) -> add_error(cs, :tiers, "need unique keys")
-          true -> put_change(cs, :tiers, cleaned)
+          tiers == [] ->
+            cs
+
+          length(tiers) > 12 ->
+            add_error(cs, :tiers, "can have at most 12 tiers")
+
+          Enum.any?(cleaned, &is_nil/1) ->
+            add_error(cs, :tiers, "need a key, label and numeric points")
+
+          length(Enum.uniq(keys)) != length(keys) ->
+            add_error(cs, :tiers, "need unique keys")
+
+          true ->
+            put_change(cs, :tiers, cleaned)
         end
     end
   end
@@ -98,9 +144,14 @@ defmodule Awards.Seasons.Award do
     points = t["points"] || t[:points]
     color = t["color"] || t[:color]
 
-    if is_binary(key) and key != "" and byte_size(key) <= 16 and is_binary(label) and is_number(points) do
-      %{"key" => key, "label" => String.slice(label, 0, 40), "points" => points,
-        "color" => if(is_binary(color) and color =~ ~r/^#[0-9a-fA-F]{6}$/, do: color, else: nil)}
+    if is_binary(key) and key != "" and byte_size(key) <= 16 and is_binary(label) and
+         is_number(points) do
+      %{
+        "key" => key,
+        "label" => String.slice(label, 0, 40),
+        "points" => points,
+        "color" => if(is_binary(color) and color =~ ~r/^#[0-9a-fA-F]{6}$/, do: color, else: nil)
+      }
     end
   end
 
@@ -108,10 +159,20 @@ defmodule Awards.Seasons.Award do
 
   defp validate_source(cs) do
     case {get_field(cs, :nominee_type), get_field(cs, :nominee_source), get_field(cs, :method)} do
-      {_, _, "text"} -> cs
-      {"member", "open", _} -> add_error(cs, :nominee_source, "open needs write-in entries; use entry or mixed")
-      {"entry", "any_member", _} -> add_error(cs, :nominee_source, "any_member needs member nominees")
-      _ -> cs
+      {_, _, "text"} ->
+        cs
+
+      {"member", "open", _} ->
+        add_error(cs, :nominee_source, "open needs write-in entries; use entry or mixed")
+
+      {"entry", "any_member", _} ->
+        add_error(cs, :nominee_source, "any_member needs member nominees")
+
+      {"message", "any_member", _} ->
+        add_error(cs, :nominee_source, "any_member needs member nominees")
+
+      _ ->
+        cs
     end
   end
 

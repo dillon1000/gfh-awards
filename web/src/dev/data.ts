@@ -5,7 +5,7 @@ export interface Member {
   id: string; username: string; display_name: string; avatar_url: string | null; roles: Array<Role>
   joined_at: string | null; is_bot: boolean; in_guild: boolean
 }
-export interface Entry { id: number; text: string; created_by: Member | null; created_at: string | null; hidden?: boolean; member_ids?: Array<string> }
+export interface Entry { id: number; text: string; created_by: Member | null; created_at: string | null; hidden?: boolean; member_ids?: Array<string>; message_id?: string; message?: unknown }
 export interface Tier { key: string; label: string; points: number; color: string }
 export interface Rule {
   id: number; scope: "season" | "award"; season_id: number; award_id: number | null; kind: "voter" | "nominee" | "weight"
@@ -19,7 +19,7 @@ export interface Season {
 export interface Award {
   id: number; season_id: number; slug: string; title: string; description: string; emoji: string; position: number
   method: string; ranked_mode: "irv" | "borda"; max_choices: number; score_max: number; tiers: Array<Tier>; text_max_length: number
-  nominee_type: "member" | "entry" | "mixed"; nominee_source: string; min_nominations: number; nominations_per_voter: number
+  nominee_type: "member" | "entry" | "mixed" | "message"; nominee_source: string; min_nominations: number; nominations_per_voter: number
   allow_self_vote: boolean; allow_self_nomination: boolean
   fixed: Array<string>
 }
@@ -145,6 +145,7 @@ const award = (season_id: number, a: Partial<Award> & Pick<Award, "slug" | "titl
 })
 
 export const entries: Array<Entry> = []
+export const nextEntryId = () => entrySeq++
 let entrySeq = 40
 export const addEntry = (text: string, by: Member | null, memberIds: ReadonlyArray<string> = []): Entry => {
   const ids = [...new Set(memberIds)].sort()

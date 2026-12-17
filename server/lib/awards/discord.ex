@@ -7,13 +7,22 @@ defmodule Awards.Discord do
 
   defp bot do
     Req.new(
-      [base_url: @api, headers: [authorization: "Bot #{config(:bot_token)}"], retry: :transient, max_retries: 3] ++
+      [
+        base_url: @api,
+        headers: [authorization: "Bot #{config(:bot_token)}"],
+        retry: :transient,
+        max_retries: 3
+      ] ++
         (config(:http_options) || [])
     )
   end
 
   defp bearer(token),
-    do: Req.new([base_url: @api, headers: [authorization: "Bearer #{token}"]] ++ (config(:http_options) || []))
+    do:
+      Req.new(
+        [base_url: @api, headers: [authorization: "Bearer #{token}"]] ++
+          (config(:http_options) || [])
+      )
 
   def guild do
     get(bot(), "/guilds/#{config(:guild_id)}", params: [with_counts: true])
@@ -38,7 +47,9 @@ defmodule Awards.Discord do
           {:halt, :done}
 
         after_id ->
-          case get(bot(), "/guilds/#{config(:guild_id)}/members", params: [limit: 1000, after: after_id]) do
+          case get(bot(), "/guilds/#{config(:guild_id)}/members",
+                 params: [limit: 1000, after: after_id]
+               ) do
             {:ok, []} -> {:halt, :done}
             {:ok, page} when length(page) < 1000 -> {page, :done}
             {:ok, page} -> {page, List.last(page)["user"]["id"]}
@@ -77,6 +88,36 @@ defmodule Awards.Discord do
   end
 
   def current_user(token), do: get(bearer(token), "/users/@me")
+
+  def channels, do: get(bot(), "/guilds/#{config(:guild_id)}/channels")
+
+  def channel(id), do: get(bot(), "/channels/#{id}")
+
+  def message(channel_id, id), do: get(bot(), "/channels/#{channel_id}/messages/#{id}")
+
+  @doc """
+  Searches the guild's messages. `params` is a keyword list; repeat a key for an array parameter.
+  Returns `{:indexing, retry_after}` while Discord is still indexing the guild.
+  """
+  def search_messages(params) do
+    case Req.get(bot(),
+           url: "/guilds/#{config(:guild_id)}/messages/search",
+           params: params,
+           retry: false
+         ) do
+      {:ok, %{status: 200, body: body}} ->
+        {:ok, body}
+
+      {:ok, %{status: 202, body: body}} ->
+        {:indexing, (is_map(body) && body["retry_after"]) || 2}
+
+      {:ok, %{status: 429, body: body}} ->
+        {:rate_limited, (is_map(body) && body["retry_after"]) || 2}
+
+      other ->
+        error(other)
+    end
+  end
 
   defp get(req, url, opts \\ []) do
     case Req.get(req, [url: url] ++ opts) do

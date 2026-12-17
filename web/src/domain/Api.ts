@@ -99,7 +99,7 @@ export type NomineeSource = typeof NomineeSource.Type
 export const RankedMode = Schema.Literals(["irv", "borda"])
 export type RankedMode = typeof RankedMode.Type
 
-export const NomineeType = Schema.Literals(["member", "entry", "mixed"])
+export const NomineeType = Schema.Literals(["member", "entry", "mixed", "message"])
 export type NomineeType = typeof NomineeType.Type
 
 export const Tier = Schema.Struct({
@@ -119,24 +119,164 @@ export const DEFAULT_TIERS: ReadonlyArray<Tier> = [
   { key: "F", label: "F", points: 0, color: "#7fbfff" }
 ]
 
+const opt = <S extends Schema.Top>(schema: S) => Schema.optional(Schema.NullOr(schema))
+
+export const MessageAttachment = Schema.Struct({
+  id: Schema.String,
+  filename: Schema.String,
+  url: Schema.String,
+  proxy_url: opt(Schema.String),
+  content_type: opt(Schema.String),
+  width: opt(Schema.Number),
+  height: opt(Schema.Number),
+  size: opt(Schema.Number),
+  description: opt(Schema.String),
+  spoiler: opt(Schema.Boolean)
+})
+export type MessageAttachment = typeof MessageAttachment.Type
+
+export const MessageEmbed = Schema.Struct({
+  type: opt(Schema.String),
+  url: opt(Schema.String),
+  title: opt(Schema.String),
+  description: opt(Schema.String),
+  provider: opt(Schema.String),
+  author: opt(Schema.String),
+  color: opt(Schema.Number),
+  image: opt(Schema.String),
+  thumbnail: opt(Schema.String),
+  video: opt(Schema.String),
+  width: opt(Schema.Number),
+  height: opt(Schema.Number)
+})
+export type MessageEmbed = typeof MessageEmbed.Type
+
+/** A Discord message, as search returns it and a message nominee keeps it. */
+export const DiscordMessage = Schema.Struct({
+  id: Schema.String,
+  channel_id: Schema.String,
+  channel_name: opt(Schema.String),
+  parent_id: opt(Schema.String),
+  parent_name: opt(Schema.String),
+  url: Schema.String,
+  author: Schema.Struct({
+    id: Schema.String,
+    username: opt(Schema.String),
+    display_name: opt(Schema.String),
+    avatar_url: opt(Schema.String),
+    bot: opt(Schema.Boolean),
+    webhook: opt(Schema.Boolean),
+    member: opt(Schema.Boolean)
+  }),
+  content: Schema.String,
+  timestamp: Schema.String,
+  edited_timestamp: opt(Schema.String),
+  pinned: opt(Schema.Boolean),
+  attachments: Schema.Array(MessageAttachment),
+  embeds: Schema.Array(MessageEmbed),
+  stickers: Schema.Array(Schema.Struct({ id: Schema.String, name: Schema.String, format: opt(Schema.Number) })),
+  poll: opt(Schema.Struct({ question: opt(Schema.String), answers: Schema.Array(Schema.String) })),
+  forwarded: Schema.Array(Schema.Struct({
+    content: Schema.String,
+    attachments: Schema.Array(MessageAttachment),
+    embeds: Schema.Array(MessageEmbed)
+  })),
+  reply: opt(Schema.Struct({ id: opt(Schema.String), author: opt(Schema.String), content: opt(Schema.String) })),
+  mentions: Schema.Record(Schema.String, Schema.String),
+  roles: Schema.Record(Schema.String, Schema.Struct({ name: Schema.String, color: opt(Schema.String) })),
+  channels: Schema.Record(Schema.String, Schema.String),
+  deleted: opt(Schema.Boolean)
+})
+export type DiscordMessage = typeof DiscordMessage.Type
+
+export const MessageSearchResult = Schema.Struct({
+  messages: Schema.Array(DiscordMessage),
+  total: Schema.Number,
+  offset: Schema.Number,
+  page_size: Schema.Number,
+  indexing: Schema.Boolean,
+  retry_after: Schema.NullOr(Schema.Number)
+})
+export type MessageSearchResult = typeof MessageSearchResult.Type
+
+export const MessageChannel = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  type: Schema.String,
+  category: Schema.NullOr(Schema.String),
+  nsfw: Schema.Boolean
+})
+export type MessageChannel = typeof MessageChannel.Type
+
+export const MessageChannels = Schema.Struct({ channels: Schema.Array(MessageChannel) })
+
+/** Filters for the message search, as the search sheet holds them. Lists go out comma-separated. */
+export const MessageFilters = Schema.Struct({
+  content: Schema.String,
+  author_id: Schema.Array(Schema.String),
+  mentions: Schema.Array(Schema.String),
+  replied_to_user_id: Schema.Array(Schema.String),
+  channel_id: Schema.Array(Schema.String),
+  has: Schema.Array(Schema.String),
+  embed_type: Schema.Array(Schema.String),
+  author_type: Schema.Array(Schema.String),
+  link_hostname: Schema.String,
+  attachment_extension: Schema.String,
+  attachment_filename: Schema.String,
+  embed_provider: Schema.String,
+  pinned: Schema.String,
+  mention_everyone: Schema.String,
+  include_nsfw: Schema.Boolean,
+  after: Schema.String,
+  before: Schema.String,
+  sort: Schema.String,
+  slop: Schema.String
+})
+export type MessageFilters = typeof MessageFilters.Type
+
+export const EMPTY_FILTERS: MessageFilters = {
+  content: "",
+  author_id: [],
+  mentions: [],
+  replied_to_user_id: [],
+  channel_id: [],
+  has: [],
+  embed_type: [],
+  author_type: [],
+  link_hostname: "",
+  attachment_extension: "",
+  attachment_filename: "",
+  embed_provider: "",
+  pinned: "",
+  mention_everyone: "",
+  include_nsfw: false,
+  after: "",
+  before: "",
+  sort: "newest",
+  slop: ""
+}
+
 export const Entry = Schema.Struct({
   id: Schema.Number,
   text: Schema.String,
   created_by: Schema.NullOr(Member),
   created_at: Schema.NullOr(Schema.String),
   /** The members a write-in is about, like the two people in a relationship. */
-  members: Schema.optional(Schema.Array(Member))
+  members: Schema.optional(Schema.Array(Member)),
+  /** Set when the entry is a Discord message. */
+  message: opt(DiscordMessage)
 })
 export type Entry = typeof Entry.Type
 
-const opt = <S extends Schema.Top>(schema: S) => Schema.optional(Schema.NullOr(schema))
 
 export const Choice = Schema.Struct({
   nominee_id: opt(Schema.String),
   rank: opt(Schema.Number),
   score: opt(Schema.Number),
   tier: opt(Schema.String),
-  text: opt(Schema.String)
+  text: opt(Schema.String),
+  message_id: opt(Schema.String),
+  channel_id: opt(Schema.String)
 })
 export type Choice = typeof Choice.Type
 

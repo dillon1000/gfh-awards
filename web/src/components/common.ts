@@ -6,6 +6,7 @@ import type { Html } from "effect/ui/html"
 import { Avatar, type AvatarSize } from "../ui/Avatar.ts"
 import { Empty, ErrorState, Page } from "../ui/Page.ts"
 import { Skeleton } from "../ui/Skeleton.ts"
+import { MessageCard } from "./DiscordMessage.ts"
 
 /** The API error a failed query holds, if it was one. */
 export const apiError = <A>(result: AsyncResult.AsyncResult<A, ApiError>): ApiError | null => {
@@ -141,4 +142,6 @@ export const SubjectView = <M>(h: Html.H<M>, subject: Subject, options: {
 } = {}) =>
   subject.member !== null
     ? MemberLine(h, subject.member, { size: options.size ?? 28, sub: options.sub })
+    : subject.entry?.message !== null && subject.entry?.message !== undefined
+    ? MessageCard(h, subject.entry.message, { compact: options.compact ?? false })
     : EntryQuote(h, subject, { compact: options.compact ?? false, people: options.people ?? true })

@@ -39,13 +39,14 @@ export class ClearBallot extends Command.Service<ClearBallot>()("gfh/ClearBallot
   }))
 }
 
-/** Nominates a member, or writes in an entry with `text`. */
+/** Nominates a member, writes in an entry with `text`, or nominates a Discord `message`. */
 export class Nominate extends Command.Service<Nominate>()("gfh/Nominate", {
   args: {
     awardId: Schema.Number,
     nomineeId: Schema.NullOr(Schema.String),
     text: Schema.NullOr(Schema.String),
     memberIds: Schema.optional(Schema.Array(Schema.String)),
+    message: Schema.optional(Schema.Struct({ id: Schema.String, channel_id: Schema.String })),
     reason: Schema.String
   },
   success: Schema.Void,
@@ -54,9 +55,10 @@ export class Nominate extends Command.Service<Nominate>()("gfh/Nominate", {
 }) {
   static readonly layer = this.toLayer(Effect.gen(function*() {
     const api = yield* Api
-    return ({ awardId, nomineeId, text, memberIds, reason }) =>
+    return ({ awardId, nomineeId, text, memberIds, message, reason }) =>
       api.request("POST", `/api/awards/${awardId}/nominations`, null, {
         ...(nomineeId === null ? {} : { nominee_id: nomineeId }),
+        ...(message === undefined ? {} : { message_id: message.id, channel_id: message.channel_id }),
         ...(text === null ? {} : { text }),
         ...(memberIds === undefined || memberIds.length === 0 ? {} : { member_ids: memberIds }),
         reason

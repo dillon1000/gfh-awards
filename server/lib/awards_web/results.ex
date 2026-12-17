@@ -8,7 +8,9 @@ defmodule AwardsWeb.Results do
     if Seasons.results_visible?(season, admin?) do
       roles = roles || Members.roles_by_id()
       tally = Tally.count(award, Voting.ballots(award))
-      resolved = Voting.resolve(Enum.map(tally.standings, & &1.nominee_id), award.id)
+
+      resolved =
+        Voting.resolve(Enum.map(tally.standings, & &1.nominee_id), award.id) |> refresh_messages()
 
       creators =
         resolved
@@ -53,6 +55,16 @@ defmodule AwardsWeb.Results do
     else
       %{award_id: award.id, visible: false, reveal: reveal(season)}
     end
+  end
+
+  defp refresh_messages(resolved) do
+    messages =
+      for {_, %Awards.Seasons.Entry{message_id: id} = e} <- resolved, is_binary(id), do: e
+
+    fresh =
+      messages |> Awards.Messages.refresh() |> Map.new(&{Awards.Seasons.Entry.nominee_id(&1), &1})
+
+    Map.merge(resolved, fresh)
   end
 
   defp reveal(season),

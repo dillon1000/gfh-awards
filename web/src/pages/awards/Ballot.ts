@@ -1,11 +1,12 @@
 import { CastBallot, ClearBallot } from "#api/commands"
-import { Award, type Choice, Nominee } from "#domain/Api"
-import { methodHelp, rankedModeOf, subjectName, type Subject, textMaxOf, tiersOf } from "#domain/awards"
+import { Award, type Choice, DiscordMessage, Nominee } from "#domain/Api"
+import { methodHelp, nomineeTypeOf, rankedModeOf, subjectName, type Subject, textMaxOf, tiersOf } from "#domain/awards"
 import { Schema } from "effect"
 import { Command, UiSchema } from "effect/ui"
 import { Html, HtmlCommand } from "effect/ui/html"
 import { ToastProvider } from "effect/ui/kit"
 import { SubjectView } from "../../components/common.ts"
+import { MessageSearch } from "../../components/MessageSearch.ts"
 import { Button, IconButton } from "../../ui/Button.ts"
 import { Icon } from "../../ui/Icon.ts"
 import { Menu } from "../../ui/Menu.ts"
@@ -24,7 +25,8 @@ const Draft = Schema.Struct({
   scores: Schema.Record(Schema.String, Schema.Number),
   tiers: Schema.Record(Schema.String, Schema.String),
   texts: Schema.Array(Schema.String),
-  added: Schema.Array(Schema.String)
+  added: Schema.Array(Schema.String),
+  messages: Schema.Array(DiscordMessage)
 })
 type Draft = typeof Draft.Type
 
@@ -45,6 +47,9 @@ const BallotMessage = UiSchema.TaggedEnum({
   RemovedTextField: { index: Schema.Number },
   EditedAdd: { text: Schema.String },
   SubmittedAdd: {},
+  OpenedSearch: {},
+  ClosedSearch: {},
+  AddedMessage: { message: DiscordMessage },
   ClickedSave: {},
   SavedBallot: {},
   FailedSave: { message: Schema.String },
@@ -54,7 +59,7 @@ const BallotMessage = UiSchema.TaggedEnum({
   Focused: {}
 })
 
-const isNew = (id: string) => id.startsWith("new:")
+const isNew = (id: string) => id.startsWith("new:") || id.startsWith("msg:")
 const newText = (id: string) => id.slice(4)
 const norm = (text: string) => text.trim().toLowerCase().replace(/\s+/g, " ")
 
@@ -71,14 +76,19 @@ const draftOf = (award: Award): Draft => {
       choices.filter((c) => c.tier !== undefined && c.tier !== null).map((c) => [idOf(c), c.tier ?? ""])
     ),
     texts: award.method === "text" ? (choices.length === 0 ? [""] : choices.map((c) => c.text ?? "")) : [],
-    added: []
+    added: [],
+    messages: []
   }
 }
 
-const choiceFor = (id: string, extra: Omit<Choice, "nominee_id" | "text">): Choice =>
-  isNew(id) ? { text: newText(id), ...extra } : { nominee_id: id, ...extra }
-
 const choicesOf = (award: Award, draft: Draft): ReadonlyArray<Choice> => {
+  const choiceFor = (id: string, extra: Omit<Choice, "nominee_id" | "text">): Choice => {
+    if (id.startsWith("msg:")) {
+      const m = draft.messages.find((x) => `msg:${x.id}` === id)
+      return { message_id: m?.id ?? id.slice(4), channel_id: m?.channel_id ?? "", ...extra }
+    }
+    return isNew(id) ? { text: newText(id), ...extra } : { nominee_id: id, ...extra }
+  }
   switch (award.method) {
     case "plurality":
     case "approval":
@@ -147,12 +157,13 @@ export const Ballot = Html.component({
     dragging: Schema.NullOr(Schema.String),
     moved: Schema.NullOr(Schema.String),
     addText: Schema.String,
+    searching: Schema.Boolean,
     saving: Schema.Boolean,
     notice: Schema.NullOr(Schema.String)
   }),
   message: BallotMessage
 }).make({
-  init: ($) => ({ draft: draftOf($.props.award), dragging: null, moved: null, addText: "", saving: false, notice: null }),
+  init: ($) => ({ draft: draftOf($.props.award), dragging: null, moved: null, addText: "", searching: false, saving: false, notice: null }),
   update: ($, message) => {
     const { award } = $.props
     const { draft } = $.model
@@ -232,6 +243,23 @@ export const Ballot = Html.component({
           : { ...draft, added }
         return $.evolve({ addText: "", notice: null, draft: next })
       },
+      OpenedSearch: () => $.evolve({ searching: true }),
+      ClosedSearch: () => $.evolve({ searching: false }),
+      AddedMessage: ({ message }) => {
+        const id = `msg:${message.id}`
+        const existing = $.props.nominees.find((n) => n.entry?.message?.id === message.id)
+        const pickId = existing?.id ?? id
+        const messages = existing !== undefined || draft.messages.some((m) => m.id === message.id) ? draft.messages : [...draft.messages, message]
+        const withPick = (d: Draft): Draft =>
+          d.picks.includes(pickId)
+            ? d
+            : award.method === "plurality"
+            ? { ...d, picks: [pickId] }
+            : (award.method === "approval" || award.method === "ranked") && d.picks.length < max
+            ? { ...d, picks: [...d.picks, pickId] }
+            : d
+        return $.evolve({ searching: false, notice: null, draft: withPick({ ...draft, messages }) })
+      },
       ClickedSave: () => {
         if (problemOf(award, draft) !== null) return $.evolve({ notice: problemOf(award, draft) })
         return $.evolve({ saving: true, notice: null }).run(
@@ -279,6 +307,8 @@ export const Ballot = Html.component({
           ? n.ineligible_reason ?? "Not eligible"
           : !award.allow_self_vote && viewerId !== null && n.member?.id === viewerId
           ? "You can't vote for yourself"
+          : !award.allow_self_vote && viewerId !== null && n.entry?.message?.author.id === viewerId
+          ? "You can't vote for your own message"
           : null
       })),
       ...draft.added.map((text): Item => ({
@@ -286,6 +316,12 @@ export const Ballot = Html.component({
         isNew: true,
         disabled: null,
         subject: { id: `new:${text}`, kind: "entry", member: null, entry: { id: 0, text, created_by: null, created_at: null } }
+      })),
+      ...draft.messages.map((message): Item => ({
+        id: `msg:${message.id}`,
+        isNew: true,
+        disabled: null,
+        subject: { id: `msg:${message.id}`, kind: "entry", member: null, entry: { id: 0, text: "", created_by: null, created_at: null, message } }
       }))
     ]
     const byId = new Map(items.map((item) => [item.id, item]))
@@ -303,6 +339,30 @@ export const Ballot = Html.component({
       }).children(
         items.map((item) => {
           const on = draft.picks.includes(item.id)
+          const message = item.subject.entry?.message ?? null
+          const pick = item.disabled === null ? (multi ? BallotMessage.Toggled({ id: item.id }) : BallotMessage.Picked({ id: item.id })) : BallotMessage.EndedDrag()
+          if (message !== null) {
+            return h.div.key(item.id).class("app-pick").attrs({
+              "data-on": on ? "" : undefined,
+              "data-entry": "",
+              "data-message": "",
+              "aria-disabled": item.disabled === null ? undefined : "true"
+            }).children(
+              h.button.class("app-pick-hit").attrs({
+                type: "button",
+                role: multi ? "checkbox" : "radio",
+                "aria-checked": on ? "true" : "false",
+                "aria-disabled": item.disabled === null ? undefined : "true",
+                "aria-label": subjectName(item.subject),
+                title: item.disabled ?? undefined
+              }).on("click", pick),
+              h.span.class("app-pick-mark").attr("data-multi", multi ? "" : undefined).children(
+                on && Icon(h, "check", { size: 12, weight: "bold" })
+              ),
+              label(item),
+              item.disabled !== null && h.span.class("app-pick-why").children(item.disabled)
+            )
+          }
           return h.button.key(item.id).class("app-pick").attrs({
             type: "button",
             role: multi ? "checkbox" : "radio",
@@ -505,7 +565,31 @@ export const Ballot = Html.component({
       )
     }
 
-    const addYourOwn = award.nominee_source === "open" && award.method !== "text" &&
+    const isMessages = nomineeTypeOf(award) === "message"
+    const addMessage = award.nominee_source === "open" && isMessages && award.method !== "text" &&
+      h.div.class("app-add-own").children(
+        h.span.class("app-add-own-icon").children(Icon(h, "chat-circle-text", { size: 15 })),
+        h.span.class("app-add-own-text").children("Don't see it? Find any message you can read."),
+        Button(h, { size: "sm" }).on("click", BallotMessage.OpenedSearch()).children(Icon(h, "magnifying-glass", { size: 13 }), "Search messages"),
+        MessageSearch(h, {
+          key: "ballot-message-search",
+          props: {
+            open: model.searching,
+            title: "Add a message",
+            actionLabel: "Add",
+            marked: [...nominees.flatMap((n) => n.entry?.message?.id ?? []), ...draft.messages.map((m) => m.id)],
+            markLabel: "On the list",
+            blockedAuthor: award.allow_self_vote ? null : viewerId,
+            blockedLabel: "Yours"
+          },
+          onEmit: {
+            Picked: ({ message }) => BallotMessage.AddedMessage({ message }),
+            Closed: () => BallotMessage.ClosedSearch()
+          }
+        })
+      )
+
+    const addYourOwn = award.nominee_source === "open" && !isMessages && award.method !== "text" &&
       h.form.class("app-add-own").on("submit", BallotMessage.SubmittedAdd()).children(
         h.span.class("app-add-own-icon").children(Icon(h, "pencil-simple", { size: 15 })),
         h.input.class("ui-control", "ui-input", "app-add-own-input").attrs({
@@ -546,6 +630,7 @@ export const Ballot = Html.component({
       ),
       body,
       addYourOwn,
+      addMessage,
       h.div.class("app-ballot-bar").children(
         h.div.class("app-ballot-status").attr("aria-live", "polite").children(
           model.notice !== null

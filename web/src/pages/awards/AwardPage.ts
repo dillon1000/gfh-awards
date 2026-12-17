@@ -90,7 +90,7 @@ const Facts = <M>(h: Html.H<M>, award: Award) =>
     award.method === "score" && h.div.children(h.dt("Scale"), h.dd(`1 to ${award.score_max}`)),
     award.method === "text" && h.div.children(h.dt("Length"), h.dd(`${textMaxOf(award)} characters`)),
     award.method !== "text" &&
-      h.div.children(h.dt("Nominees"), h.dd(nomineeTypeOf(award) === "entry" ? "Write-ins" : nomineeTypeOf(award) === "mixed" ? "Members and write-ins" : "Members")),
+      h.div.children(h.dt("Nominees"), h.dd(nomineeTypeOf(award) === "message" ? "Discord messages" : nomineeTypeOf(award) === "entry" ? "Write-ins" : nomineeTypeOf(award) === "mixed" ? "Members and write-ins" : "Members")),
     award.method !== "text" && h.div.children(h.dt("Ballot"), h.dd(sourceText(award))),
     award.method !== "text" && h.div.children(h.dt("Self votes"), h.dd(award.allow_self_vote ? "Allowed" : "Not allowed")),
     award.method === "tier" &&

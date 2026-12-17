@@ -29,7 +29,7 @@ Award:
   "score_max": 5,                // score method only (1..score_max)
   "tiers": [{ "key": "S", "label": "S", "points": 5, "color": "#ff7f7f" }, ...],   // tier method only; ordered best first. Default S5 A4 B3 C2 D1 F0
   "text_max_length": 200,        // text method + write-in entries: max characters per answer
-  "nominee_type": "member" | "entry" | "mixed",   // member = server members; entry = free-text write-ins (quotes, memes, moments); mixed = both
+  "nominee_type": "member" | "entry" | "mixed" | "message",   // member = server members; entry = free-text write-ins (quotes, memes, moments); mixed = both; message = Discord messages (not with any_member)
   "nominee_source": "any_member" | "nominations" | "fixed" | "open",
       // any_member: every eligible member is on the ballot (member type)
       // nominations: members/entries nominated in the nominating phase (min_nominations applies)
@@ -43,9 +43,22 @@ Award:
           "ballot": Ballot | null, "my_nominations": ["123"] } }   // "me" only when logged in
 
 Nominee ids: a member's Discord id ("123") or a write-in entry "entry:42".
-Entry: { "id": 42, "text": "the 3am cheese incident", "created_by": Member | null, "created_at": iso, "members": [Member] }
+Entry: { "id": 42, "text": "the 3am cheese incident", "created_by": Member | null, "created_at": iso, "members": [Member], "message": Message | null }
   // members: the people a write-in is about, like both halves of a couple. A write-in linked to exactly the
   // same people as an existing one is the same entry, whatever its wording.
+
+Message: a snapshot of a Discord message, kept on its entry and refreshed every few hours so attachment links stay signed.
+{ "id": "1300…", "channel_id": "…", "channel_name": "general", "parent_id": "…" | null, "parent_name": "…" | null,   // parent_* set for thread messages
+  "url": "https://discord.com/channels/…", "author": { "id", "username", "display_name", "avatar_url", "bot", "webhook", "member" },
+  "content": "raw Discord markdown", "timestamp": iso, "edited_timestamp": iso | null, "pinned": false,
+  "attachments": [{ "id", "filename", "url", "proxy_url", "content_type", "width", "height", "size", "description", "spoiler" }],
+  "embeds": [{ "type", "url", "title", "description", "provider", "author", "color", "image", "thumbnail", "video", "width", "height" }],
+  "stickers": [{ "id", "name", "format" }], "poll": { "question", "answers": ["…"] } | null,
+  "forwarded": [{ "content", "attachments", "embeds" }], "reply": { "id", "author", "content" } | null,
+  "mentions": { "<user id>": "display name" }, "roles": { "<role id>": { "name", "color" } }, "channels": { "<channel id>": "name" },
+  "deleted": false, "fetched_at": iso }
+A message entry links its author in "members", so involves(nominee, voter) matches the author. Authors can't vote for or
+nominate their own message unless allow_self_vote / allow_self_nomination is on.
 
 Choice: { "nominee_id": "123" | "entry:42" | null, "rank": 1 | null, "score": 4 | null, "tier": "S" | null, "text": "string" | null }
 Ballot: { "award_id": 3, "choices": [Choice], "weight": 1.0, "updated_at": iso }
@@ -55,6 +68,8 @@ Ballot: { "award_id": 3, "choices": [Choice], "weight": 1.0, "updated_at": iso }
   text: no nominee_id; 1..max_choices choices each with "text" (trimmed, 1..text_max_length chars). Answers are grouped case/space/punctuation-insensitively in results.
   write-ins (nominee_source "open" with entry/mixed type): a choice may send { "text": "new entry" } with no nominee_id;
     the server creates or reuses the matching entry and the stored ballot has its "entry:<id>".
+  messages (nominee_source "open" with message type): a choice may send { "message_id": "…", "channel_id": "…" } instead;
+    the server checks the voter can read that channel, snapshots the message and stores its "entry:<id>".
 
 Nominee: { "id": "123" | "entry:42", "kind": "member" | "entry", "member": Member | null, "entry": Entry | null, "nominations": 4, "eligible": true, "ineligible_reason": null | "string",
            "reasons": [{ "by": Member, "text": "he is so funny", "at": iso }] }
@@ -108,12 +123,25 @@ GET  /api/me → { "user": null | { ...Member, "is_admin": true, "is_member": tr
 GET  /api/seasons                      → { "seasons": [Season] }   (drafts only for admins)
 GET  /api/seasons/:slug                → { "season": Season, "awards": [Award], "rules": [Rule] }
 GET  /api/awards/:id                   → { "award": Award, "season": Season, "nominees": [Nominee], "rules": [Rule] }
-POST /api/awards/:id/nominations       body { "nominee_id": "123" | "entry:42", "reason": "optional text" }  or  { "text": "write-in entry", "member_ids": ["1", "2"], "reason": "..." } (entry/mixed types; member_ids optional, up to 10) → { "nominee": Nominee }
+POST /api/awards/:id/nominations       body { "nominee_id": "123" | "entry:42", "reason": "optional text" }  or  { "text": "write-in entry", "member_ids": ["1", "2"], "reason": "..." } (entry/mixed types; member_ids optional, up to 10)  or  { "message_id": "…", "channel_id": "…", "reason": "..." } (message type) → { "nominee": Nominee }
 DELETE /api/awards/:id/nominations/:nominee_id → 204   (removes MY nomination)
 PUT  /api/awards/:id/ballot            body { "choices": [{ "nominee_id": "123", "rank": 1, "score": null }] } → { "ballot": Ballot }
 DELETE /api/awards/:id/ballot          → 204
 GET  /api/awards/:id/results           → Results
 GET  /api/seasons/:slug/results        → { "results": [Results] }   (every award)
+
+## Messages (logged-in members)
+Search only covers channels both the member and the bot can view and read history in, worked out from roles and
+channel overwrites at the last member sync. Threads count when their parent channel does (private threads never do).
+GET /api/messages/channels → { "channels": [{ "id", "name", "type": "text" | "voice" | "announcement" | "stage" | "forum" | "media", "category": "name" | null, "nsfw": false }] }
+GET /api/messages/search?… → { "messages": [Message], "total": 1234, "offset": 0, "page_size": 25, "indexing": false, "retry_after": null }
+  Proxies Discord's guild message search. Lists may repeat the key or be comma-separated.
+  content (≤1024 chars), author_id, mentions, mentions_role_id, replied_to_user_id, replied_to_message_id, channel_id (limited to readable channels),
+  author_type (user | bot | webhook, "-" prefix to exclude), has (image | sound | video | file | sticker | embed | link | poll | snapshot, "-" prefix to exclude),
+  embed_type (image | video | gif | sound | article), embed_provider, link_hostname, attachment_filename, attachment_extension,
+  pinned, mention_everyone, include_nsfw (true | false), after / before (ISO date or timestamp), slop (0..100),
+  sort_by (timestamp | relevance), sort_order (asc | desc), offset (0..9975).
+  indexing: true while Discord is still indexing (its 202); retry after retry_after seconds. 429 when Discord rate limits, 502 when it fails.
 
 ## Members
 GET /api/members?q=&role=&limit=50&offset=0  → { "members": [Member], "total": 120 }
@@ -145,7 +173,7 @@ POST   /api/admin/seasons/:id/awards      body Award fields → { "award": Award
 PATCH  /api/admin/awards/:id              partial → { "award": Award }
 DELETE /api/admin/awards/:id              → 204
 POST   /api/admin/seasons/:id/awards/order  body { "ids": [3,1,2] } → 204
-POST   /api/admin/awards/:id/nominees     body { "nominee_id": "123" } or { "text": "entry text", "member_ids": ["1", "2"] } (fixed list) → { "nominee": Nominee }
+POST   /api/admin/awards/:id/nominees     body { "nominee_id": "123" } or { "text": "entry text", "member_ids": ["1", "2"] } or { "message_id": "…", "channel_id": "…" } (fixed list) → { "nominee": Nominee }
 PUT    /api/admin/entries/:id/members     body { "member_ids": ["1", "2"] } → { "entry": Entry }   (replaces who a write-in is linked to)
 DELETE /api/admin/entries/:id             → 204   (hide an abusive write-in everywhere; its votes stop counting)
 DELETE /api/admin/awards/:id/nominees/:nominee_id → 204

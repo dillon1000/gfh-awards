@@ -32,7 +32,9 @@ defmodule AwardsWeb.Serial do
           id: user.id,
           username: user.username,
           display_name: user.global_name || user.username,
-          avatar_url: user.avatar && "https://cdn.discordapp.com/avatars/#{user.id}/#{user.avatar}.png?size=128",
+          avatar_url:
+            user.avatar &&
+              "https://cdn.discordapp.com/avatars/#{user.id}/#{user.avatar}.png?size=128",
           roles: [],
           joined_at: nil,
           is_bot: false,
@@ -98,8 +100,16 @@ defmodule AwardsWeb.Serial do
     %{
       award_id: b.award_id,
       choices:
-        Enum.map(b.choices, &%{nominee_id: &1["nominee_id"], rank: &1["rank"], score: &1["score"], tier: &1["tier"],
-          text: &1["text"]}),
+        Enum.map(
+          b.choices,
+          &%{
+            nominee_id: &1["nominee_id"],
+            rank: &1["rank"],
+            score: &1["score"],
+            tier: &1["tier"],
+            text: &1["text"]
+          }
+        ),
       weight: b.weight,
       updated_at: b.updated_at
     }
@@ -127,15 +137,23 @@ defmodule AwardsWeb.Serial do
       created_by: member(members[e.created_by], roles),
       created_at: e.inserted_at,
       hidden: e.hidden,
-      members: e.member_ids |> Enum.map(&members[&1]) |> Enum.reject(&is_nil/1) |> Enum.map(&member(&1, roles))
+      members:
+        e.member_ids
+        |> Enum.map(&members[&1])
+        |> Enum.reject(&is_nil/1)
+        |> Enum.map(&member(&1, roles)),
+      message: e.message
     }
   end
 
   @doc "id, kind, member and entry fields shared by nominees and standings."
   def subject(id, nominee, members, roles) do
     case nominee do
-      %Awards.Seasons.Entry{} = e -> %{id: id, kind: "entry", member: nil, entry: entry(e, members, roles)}
-      m -> %{id: id, kind: "member", member: member(m, roles), entry: nil}
+      %Awards.Seasons.Entry{} = e ->
+        %{id: id, kind: "entry", member: nil, entry: entry(e, members, roles)}
+
+      m ->
+        %{id: id, kind: "member", member: member(m, roles), entry: nil}
     end
   end
 
@@ -153,7 +171,9 @@ defmodule AwardsWeb.Serial do
   def errors(%Ecto.Changeset{} = cs) do
     Ecto.Changeset.traverse_errors(cs, fn {msg, opts} ->
       Enum.reduce(opts, msg, fn {k, v}, acc ->
-        String.replace(acc, "%{#{k}}", fn _ -> to_string(if is_list(v), do: inspect(v), else: v) end)
+        String.replace(acc, "%{#{k}}", fn _ ->
+          to_string(if is_list(v), do: inspect(v), else: v)
+        end)
       end)
     end)
   end

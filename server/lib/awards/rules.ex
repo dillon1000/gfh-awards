@@ -51,7 +51,8 @@ defmodule Awards.Rules do
     |> Float.round(4)
   end
 
-  defp message(%{message: m, name: n}), do: if(m in [nil, ""], do: "Rule \"#{n}\" not met.", else: m)
+  defp message(%{message: m, name: n}),
+    do: if(m in [nil, ""], do: "Rule \"#{n}\" not met.", else: m)
 
   def env(voter, nominee, award, season) do
     %{
@@ -59,19 +60,32 @@ defmodule Awards.Rules do
       "nominee" => nominee,
       "award" =>
         award &&
-          %{"id" => award.id, "slug" => award.slug, "title" => award.title, "method" => award.method,
-            "nominee_type" => award.nominee_type},
+          %{
+            "id" => award.id,
+            "slug" => award.slug,
+            "title" => award.title,
+            "method" => award.method,
+            "nominee_type" => award.nominee_type
+          },
       "season" =>
-        season && %{"id" => season.id, "slug" => season.slug, "title" => season.title, "status" => season.status},
+        season &&
+          %{
+            "id" => season.id,
+            "slug" => season.slug,
+            "title" => season.title,
+            "status" => season.status
+          },
       "now" => DateTime.utc_now() |> DateTime.to_iso8601()
     }
   end
 
   def reference do
     member_fields = [
-      {"id", "text", "Discord user id, or entry:<id> for a write-in."},
-      {"kind", "text", "member or entry (write-in)."},
-      {"text", "text", "Write-in text; null for members."},
+      {"id", "text", "Discord user id, or entry:<id> for a write-in or message."},
+      {"kind", "text", "member, entry (write-in) or message."},
+      {"text", "text", "Write-in text, or a message's content; null for members."},
+      {"channel", "text", "The channel a message was posted in; null otherwise."},
+      {"posted_at", "timestamp", "When a message was posted; null otherwise."},
       {"username", "text", "Discord username."},
       {"display_name", "text", "Server nickname, else global name, else username."},
       {"nick", "text", "Server nickname or null."},
@@ -88,18 +102,31 @@ defmodule Awards.Rules do
       {"nominations_season", "number", "Nominations received this season."},
       {"ballots_cast", "number", "Ballots cast this season."},
       {"logins", "number", "Times logged in to the site (0 if never)."},
-      {"member_ids", "list", "Members this is about: a member's own id, or the members linked to a write-in."}
+      {"member_ids", "list",
+       "Members this is about: a member's own id, the members linked to a write-in, or a message's author."}
     ]
 
     variables =
-      for(who <- ["voter", "nominee"], {f, t, d} <- member_fields, do: %{name: "#{who}.#{f}", type: t, doc: d}) ++
+      for(
+        who <- ["voter", "nominee"],
+        {f, t, d} <- member_fields,
+        do: %{name: "#{who}.#{f}", type: t, doc: d}
+      ) ++
         [
           %{name: "award.title", type: "text", doc: "Award title."},
           %{name: "award.slug", type: "text", doc: "Award slug."},
-          %{name: "award.method", type: "text", doc: "plurality, ranked, approval, score, tier or text."},
-          %{name: "award.nominee_type", type: "text", doc: "member, entry or mixed."},
+          %{
+            name: "award.method",
+            type: "text",
+            doc: "plurality, ranked, approval, score, tier or text."
+          },
+          %{name: "award.nominee_type", type: "text", doc: "member, entry, mixed or message."},
           %{name: "season.slug", type: "text", doc: "Season slug."},
-          %{name: "season.status", type: "text", doc: "draft, nominating, voting, closed or published."},
+          %{
+            name: "season.status",
+            type: "text",
+            doc: "draft, nominating, voting, closed or published."
+          },
           %{name: "now", type: "timestamp", doc: "Current time (UTC)."}
         ]
 
@@ -107,17 +134,57 @@ defmodule Awards.Rules do
       variables: variables,
       functions: Awards.Rules.Functions.docs(),
       examples: [
-        %{kind: "voter", expression: "voter.days_in_server >= 30", doc: "Only members who joined 30+ days ago vote."},
-        %{kind: "voter", expression: "not has_role(voter, \"Muted\")", doc: "Muted members can't vote."},
-        %{kind: "nominee", expression: "not nominee.is_bot and nominee.in_guild", doc: "Only current, human members."},
+        %{
+          kind: "voter",
+          expression: "voter.days_in_server >= 30",
+          doc: "Only members who joined 30+ days ago vote."
+        },
+        %{
+          kind: "voter",
+          expression: "not has_role(voter, \"Muted\")",
+          doc: "Muted members can't vote."
+        },
+        %{
+          kind: "nominee",
+          expression: "not nominee.is_bot and nominee.in_guild",
+          doc: "Only current, human members."
+        },
         %{kind: "nominee", expression: "nominee.id != voter.id", doc: "No voting for yourself."},
-        %{kind: "nominee", expression: "not involves(nominee, voter)",
-          doc: "Nobody votes for a write-in they're linked to, like their own relationship."},
-        %{kind: "nominee", expression: "nominee.nominations >= 2", doc: "Needs two nominations to be on the ballot."},
-        %{kind: "nominee", expression: "nominee.kind == \"member\" or len(nominee.text) <= 120", doc: "Keep write-ins short."},
-        %{kind: "nominee", expression: "not matches(lower(coalesce(nominee.text, \"\")), \"slur|nsfw\")", doc: "Filter write-ins by pattern."},
-        %{kind: "weight", expression: "if voter.is_booster then 1.5 else 1", doc: "Boosters' votes count 1.5x."},
-        %{kind: "weight", expression: "clamp(voter.days_in_server / 365, 0.5, 2)", doc: "Weight by tenure, 0.5x to 2x."}
+        %{
+          kind: "nominee",
+          expression: "not involves(nominee, voter)",
+          doc: "Nobody votes for a write-in they're linked to, like their own relationship."
+        },
+        %{
+          kind: "nominee",
+          expression: "nominee.nominations >= 2",
+          doc: "Needs two nominations to be on the ballot."
+        },
+        %{
+          kind: "nominee",
+          expression: "nominee.kind != \"message\" or nominee.channel != \"bot-commands\"",
+          doc: "No messages from one channel."
+        },
+        %{
+          kind: "nominee",
+          expression: "nominee.kind == \"member\" or len(nominee.text) <= 120",
+          doc: "Keep write-ins short."
+        },
+        %{
+          kind: "nominee",
+          expression: "not matches(lower(coalesce(nominee.text, \"\")), \"slur|nsfw\")",
+          doc: "Filter write-ins by pattern."
+        },
+        %{
+          kind: "weight",
+          expression: "if voter.is_booster then 1.5 else 1",
+          doc: "Boosters' votes count 1.5x."
+        },
+        %{
+          kind: "weight",
+          expression: "clamp(voter.days_in_server / 365, 0.5, 2)",
+          doc: "Weight by tenure, 0.5x to 2x."
+        }
       ]
     }
   end

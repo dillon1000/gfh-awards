@@ -1,10 +1,59 @@
 /* A dev-only mock of the Phoenix API, served by Vite in `--mode mock`. Never part of the build. */
 import type { IncomingMessage, ServerResponse } from "node:http"
 import {
-  addEntry, awards, ballots, byId, DEFAULT_TIERS, entries, iso, ME, members, nominations, nomineeIds, norm, plain, rand, roles, rules,
+  addEntry, awards, ballots, byId, DEFAULT_TIERS, entries, iso, ME, members, nextEntryId, nominations, nomineeIds, norm, plain, rand, roles, rules,
   seasons, syncRuns, type Award, type Ballot, type Choice, type Member, type Season
 } from "./data.ts"
+import { channels as messageChannels, messages, searchMessages } from "./messages.ts"
 import { evaluate, isTruthy, parse, RuleError, type Value } from "./rules.ts"
+
+/** The entry for a fake Discord message, made the first time someone picks it. */
+const messageEntry = (messageId: string) => {
+  const existing = entries.find((e) => e.message_id === messageId)
+  if (existing !== undefined) return existing
+  const msg = messages.find((m) => m.id === messageId)
+  if (msg === undefined) throw new HttpError(404, "not_found", "That message doesn't exist any more.")
+  const entry = {
+    id: nextEntryId(), text: msg.content.slice(0, 200), created_by: null, created_at: new Date().toISOString(),
+    member_ids: [msg.author.id], message_id: msg.id, message: msg
+  }
+  entries.push(entry)
+  return entry
+}
+
+const messageAward = (base: Award, patch: Partial<Award>): Award => {
+  const a: Award = { ...base, id: Math.max(...awards.map((x) => x.id)) + 1, fixed: [], tiers: DEFAULT_TIERS, ...patch }
+  a.position = awards.filter((x) => x.season_id === a.season_id).length
+  awards.push(a)
+  return a
+}
+const motyBase = awards.find((a) => a.slug === "funniest")!
+const moty = messageAward(motyBase, {
+  slug: "message-of-the-year", title: "Message of the year", emoji: "📨", method: "plurality", nominee_type: "message",
+  nominee_source: "fixed", description: "The one message that defined the year."
+})
+const shitpost = messageAward(motyBase, {
+  slug: "best-shitpost", title: "Best shitpost", emoji: "💩", method: "approval", max_choices: 3, nominee_type: "message",
+  nominee_source: "open", description: "Pick up to three. Can't find yours? Search for it."
+})
+const bestMessage = messageAward(awards.find((a) => a.slug === "best-pfp")!, {
+  slug: "best-message", title: "Best message", emoji: "💬", method: "plurality", nominee_type: "message",
+  nominee_source: "nominations", description: "Nominate the message that lived rent free in your head."
+})
+let seedPick = 0
+const someMessages = (n: number) => messages.filter((m) => !m.author.bot && m.author.id !== ME.id).filter(() => (seedPick++ % 7) < 2).slice(0, n)
+moty.fixed = someMessages(5).map((m) => `entry:${messageEntry(m.id).id}`)
+shitpost.fixed = someMessages(4).map((m) => `entry:${messageEntry(m.id).id}`)
+for (const m of someMessages(3)) {
+  nominations.push({ award_id: bestMessage.id, by: members[4]!.id, nominee_id: `entry:${messageEntry(m.id).id}`, text: "this one lives in my head", at: iso(-1) })
+}
+for (const a of [moty, shitpost]) {
+  members.filter((m) => !m.is_bot && m.id !== ME.id).slice(3, 25).forEach((v, i) => {
+    const pool = a.fixed
+    const ids = a.method === "plurality" ? [pool[(i * 7) % 3]!] : [pool[i % pool.length]!, pool[(i + 1) % pool.length]!]
+    ballots.push({ award_id: a.id, voter: v.id, weight: 1, updated_at: iso(-1), choices: ids.map((nominee_id) => ({ nominee_id, rank: null, score: null, tier: null, text: null })) })
+  })
+}
 
 const session = { loggedIn: true, csrf: "mock-csrf-token" }
 
@@ -58,7 +107,7 @@ const seasonJson = (s: Season) => {
 const entryJson = (id: number) => {
   const e = entries.find((x) => x.id === id)
   return e === undefined ? null : {
-    id: e.id, text: e.text, created_by: e.created_by, created_at: e.created_at,
+    id: e.id, text: e.text, created_by: e.created_by, created_at: e.created_at, message: e.message ?? null,
     members: (e.member_ids ?? []).map((m) => members.find((x) => x.id === m)).filter((m) => m !== undefined).map(plain)
   }
 }
@@ -405,6 +454,11 @@ const handle = async (method: string, path: string, query: URLSearchParams, req:
     if (seasonOf(a).status !== "nominating") throw new HttpError(409, "closed", "Nominations are closed.")
     let id = typeof body["nominee_id"] === "string" ? body["nominee_id"] : null
     const linked = Array.isArray(body["member_ids"]) ? body["member_ids"].map(String) : []
+    if (id === null && typeof body["message_id"] === "string") {
+      const e = messageEntry(body["message_id"])
+      if ((e.member_ids ?? []).includes(me!.id) && !a.allow_self_nomination) throw new HttpError(422, "ineligible", "You can't nominate your own message.")
+      id = `entry:${e.id}`
+    }
     if (id === null && typeof body["text"] === "string") id = `entry:${addEntry(body["text"].trim(), plain(me!), linked).id}`
     if (id === null) throw new HttpError(422, "invalid", "Pick someone to nominate.")
     if (linked.includes(me!.id) && rulesFor(a, "nominee").some((r) => r.expression.includes("involves("))) {
@@ -434,6 +488,7 @@ const handle = async (method: string, path: string, query: URLSearchParams, req:
     const choices: Array<Choice> = raw.map((c) => {
       let nominee_id = typeof c["nominee_id"] === "string" ? c["nominee_id"] : null
       const text = typeof c["text"] === "string" ? c["text"].trim() : null
+      if (nominee_id === null && typeof c["message_id"] === "string") nominee_id = `entry:${messageEntry(c["message_id"]).id}`
       if (nominee_id === null && text !== null && a.method !== "text") nominee_id = `entry:${addEntry(text, plain(me!)).id}`
       return { nominee_id, rank: typeof c["rank"] === "number" ? c["rank"] : null, score: typeof c["score"] === "number" ? c["score"] : null, tier: typeof c["tier"] === "string" ? c["tier"] : null, text: a.method === "text" ? text : null }
     })
@@ -477,6 +532,8 @@ const handle = async (method: string, path: string, query: URLSearchParams, req:
       nominations: [...nomsBy.entries()].map(([id, count]) => ({ award: awardJson(awards.find((a) => a.id === id)!), count }))
     }]
   }
+  if (route("GET", /^\/api\/messages\/channels$/)) { requireUser(); return [200, { channels: messageChannels }] }
+  if (route("GET", /^\/api\/messages\/search$/)) { requireUser(); return [200, searchMessages(query)] }
   if (route("GET", /^\/api\/roles$/)) {
     return [200, { roles: roles.map((r) => ({ ...r, member_count: members.filter((x) => x.roles.some((y) => y.id === r.id)).length })) }]
   }
@@ -533,6 +590,7 @@ const handle = async (method: string, path: string, query: URLSearchParams, req:
     const a = findAward(m![1]!)
     let id = typeof body["nominee_id"] === "string" ? body["nominee_id"] : null
     const linked = Array.isArray(body["member_ids"]) ? body["member_ids"].map(String) : []
+    if (id === null && typeof body["message_id"] === "string") id = `entry:${messageEntry(body["message_id"]).id}`
     if (id === null && typeof body["text"] === "string") id = `entry:${addEntry(body["text"], plain(me!), linked).id}`
     if (id === null) throw new HttpError(422, "invalid", "Pick a member or write an entry.")
     if (!a.fixed.includes(id)) a.fixed.push(id)

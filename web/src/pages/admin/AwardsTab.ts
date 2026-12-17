@@ -1,6 +1,6 @@
 import { AdminWrite } from "#api/commands"
 import { GetAward, GetSeason, ListMembers } from "#api/queries"
-import { Award, DEFAULT_TIERS, Member, Method, NomineeSource, NomineeType, RankedMode, Tier } from "#domain/Api"
+import { Award, DEFAULT_TIERS, DiscordMessage, Member, Method, NomineeSource, NomineeType, RankedMode, Tier } from "#domain/Api"
 import { entryIdOf, memberName, methodLabel, nomineeTypeOf, rankedModeOf, subjectName, textMaxOf, tiersOf } from "#domain/awards"
 import { awardHref } from "#routes"
 import { Schema } from "effect"
@@ -10,6 +10,7 @@ import { Html } from "effect/ui/html"
 import { ToastProvider } from "effect/ui/kit"
 import { MemberLine, SubjectView } from "../../components/common.ts"
 import { MemberSearch } from "../../components/MemberSearch.ts"
+import { MessageSearch } from "../../components/MessageSearch.ts"
 import { PeoplePicker } from "../../components/PeoplePicker.ts"
 import { Avatar } from "../../ui/Avatar.ts"
 import { Button, IconButton, LinkButton } from "../../ui/Button.ts"
@@ -78,7 +79,7 @@ const problemsOf = (d: AwardDraft): ReadonlyArray<string> => {
     if (d.tiers.some((t) => t.label.trim() === "")) out.push("Every tier needs a label.")
     if (new Set(d.tiers.map((t) => t.key)).size !== d.tiers.length) out.push("Tier labels must be different.")
   }
-  if ((d.method === "text" || d.nominee_type !== "member") && (d.text_max_length < 10 || d.text_max_length > 500)) {
+  if ((d.method === "text" || d.nominee_type === "entry" || d.nominee_type === "mixed") && (d.text_max_length < 10 || d.text_max_length > 500)) {
     out.push("Text length must be 10 to 500.")
   }
   return out
@@ -101,6 +102,9 @@ const EditorMessage = UiSchema.TaggedEnum({
   SubmittedEntry: {},
   ClickedRemoveNominee: { id: Schema.String },
   ClickedHideEntry: { entryId: Schema.Number },
+  OpenedSearch: {},
+  ClosedSearch: {},
+  PickedMessage: { message: DiscordMessage },
   Wrote: { title: Schema.String }
 })
 
@@ -118,7 +122,8 @@ export const AwardEditor = Html.component({
     error: Schema.NullOr(Schema.String),
     q: Schema.String,
     entry: Schema.String,
-    links: Schema.Array(Member)
+    links: Schema.Array(Member),
+    searching: Schema.Boolean
   }),
   message: EditorMessage,
   queries: {
@@ -130,7 +135,7 @@ export const AwardEditor = Html.component({
     }
   }
 }).make({
-  init: ($) => ({ draft: draftOf($.props.award), saving: false, confirming: false, error: null, q: "", entry: "", links: [] }),
+  init: ($) => ({ draft: draftOf($.props.award), saving: false, confirming: false, error: null, q: "", entry: "", links: [], searching: false }),
   update: ($, message) => {
     const id = $.props.award.id
     const done = (title: string) => Command.match({
@@ -189,6 +194,13 @@ export const AwardEditor = Html.component({
         $.run(write("DELETE", `/api/admin/awards/${id}/nominees/${encodeURIComponent(nomineeId)}`).pipe(done("Removed from the ballot"))),
       ClickedHideEntry: ({ entryId }) =>
         $.run(write("DELETE", `/api/admin/entries/${entryId}`).pipe(done("Entry hidden"))),
+      OpenedSearch: () => $.evolve({ searching: true }),
+      ClosedSearch: () => $.evolve({ searching: false }),
+      PickedMessage: ({ message }) =>
+        $.evolve({ searching: false }).run(
+          write("POST", `/api/admin/awards/${id}/nominees`, { message_id: message.id, channel_id: message.channel_id })
+            .pipe(done(`Added ${message.author.display_name ?? message.author.username ?? "their"}'s message`))
+        ),
       Wrote: ({ title }) => $.send(ToastProvider, toast("success", title))
     })
   },
@@ -198,7 +210,8 @@ export const AwardEditor = Html.component({
     const set = (patch: Partial<AwardDraft>) => EditorMessage.Edited({ draft: { ...d, ...patch } })
     const num = (value: string, fallback: number) => (Number.isFinite(Number(value)) && value !== "" ? Math.round(Number(value)) : fallback)
     const dirty = JSON.stringify(d) !== JSON.stringify(draftOf(award))
-    const textual = d.method === "text" || d.nominee_type !== "member" || d.nominee_source === "open"
+    const textual = d.method === "text" || d.nominee_type === "entry" || d.nominee_type === "mixed" || (d.nominee_source === "open" && d.nominee_type !== "message")
+    const messages = d.nominee_type === "message"
     const nominees = AsyncResult.isSuccess(h.queries.detail) ? h.queries.detail.value.nominees : null
     const results = AsyncResult.isSuccess(h.queries.search) ? h.queries.search.value.members : []
 
@@ -255,7 +268,29 @@ export const AwardEditor = Html.component({
         description: d.nominee_source === "fixed" ? "Only these are on the ballot." : "Voters can add more while voting."
       }).children(
         h.div.class("app-box-pad", "app-stack").children(
-          d.nominee_type !== "entry" &&
+          messages &&
+            h.div.class("app-add-own").children(
+              h.span.class("app-add-own-icon").children(Icon(h, "chat-circle-text", { size: 15 })),
+              h.span.class("app-add-own-text").children("Add Discord messages to the ballot."),
+              Button(h, { size: "sm" }).on("click", EditorMessage.OpenedSearch()).children(Icon(h, "magnifying-glass", { size: 13 }), "Search messages"),
+              MessageSearch(h, {
+                key: "admin-message-search",
+                props: {
+                  open: model.searching,
+                  title: "Add a message",
+                  actionLabel: "Add",
+                  marked: (nominees ?? []).flatMap((n) => n.entry?.message?.id ?? []),
+                  markLabel: "Added",
+                  blockedAuthor: null,
+                  blockedLabel: ""
+                },
+                onEmit: {
+                  Picked: ({ message }) => EditorMessage.PickedMessage({ message }),
+                  Closed: () => EditorMessage.ClosedSearch()
+                }
+              })
+            ),
+          d.nominee_type !== "entry" && !messages &&
             MemberSearch(h, {
               key: "add-member",
               props: {
@@ -272,14 +307,14 @@ export const AwardEditor = Html.component({
                 Picked: ({ member }) => EditorMessage.ClickedAddMember({ id: member.id, name: memberName(member) })
               }
             }),
-          d.nominee_type !== "member" &&
+          (d.nominee_type === "entry" || d.nominee_type === "mixed") &&
             h.form.class("app-add-own").on("submit", EditorMessage.SubmittedEntry()).children(
               h.span.class("app-add-own-icon").children(Icon(h, "pencil-simple", { size: 15 })),
               h.input.class("ui-control", "ui-input", "app-add-own-input").attrs({ placeholder: "Write an entry", "aria-label": "Write an entry", maxlength: String(d.text_max_length) })
                 .value(model.entry).on("input", ({ value }) => EditorMessage.EditedEntry({ text: value })),
               Button(h, { size: "sm" }).attr("type", "submit").children("Add")
             ),
-          d.nominee_type !== "member" &&
+          (d.nominee_type === "entry" || d.nominee_type === "mixed") &&
             Field(h, {
               label: "People in the entry (optional)",
               hint: "Linked people can be matched with involves(nominee, voter) in rules. Adding the same text again links more people.",
@@ -302,7 +337,7 @@ export const AwardEditor = Html.component({
                 return h.li.key(n.id).class("app-mine-row").children(
                   h.span.class("app-entry-admin").children(
                     SubjectView(h, n, { size: 24, compact: true, people: false }),
-                    entryId !== null && linked.length > 0 &&
+                    entryId !== null && linked.length > 0 && (n.entry?.message ?? null) === null &&
                       h.span.class("app-people-chips").children(
                         linked.map((p) =>
                           h.span.key(p.id).class("app-people-chip").children(
@@ -424,7 +459,7 @@ export const AwardEditor = Html.component({
                 label: "Nominee type",
                 value: d.nominee_type,
                 full: true,
-                options: [{ value: "member", label: "Members" }, { value: "entry", label: "Write-ins" }, { value: "mixed", label: "Both" }],
+                options: [{ value: "member", label: "Members" }, { value: "entry", label: "Write-ins" }, { value: "mixed", label: "Both" }, { value: "message", label: "Messages" }],
                 onChange: (v) => set({ nominee_type: NomineeType.literals.find((t) => t === v) ?? "member" })
               })
             ]
@@ -439,7 +474,7 @@ export const AwardEditor = Html.component({
                   value: d.nominee_source,
                   options: [
                     { value: "nominations", label: "Nominated by members" },
-                    { value: "any_member", label: "Every member", hint: d.nominee_type === "entry" ? "Members only" : undefined },
+                    { value: "any_member", label: "Every member", hint: d.nominee_type === "entry" || d.nominee_type === "message" ? "Members only" : undefined },
                     { value: "fixed", label: "Picked by admins" },
                     { value: "open", label: "Open: voters add their own" }
                   ].map((o) => (o.hint === undefined ? { value: o.value, label: o.label } : { value: o.value, label: o.label, hint: o.hint }))
@@ -455,7 +490,7 @@ export const AwardEditor = Html.component({
             ),
           d.nominee_source === "nominations" && d.nominee_type !== "entry" &&
             h.div.class("app-switch-rows").children(
-              Switch(h, { label: "Members can nominate themselves", showLabel: true, checked: d.allow_self_nomination, onToggle: (allow_self_nomination) => set({ allow_self_nomination }) })
+              Switch(h, { label: messages ? "Members can nominate their own messages" : "Members can nominate themselves", showLabel: true, checked: d.allow_self_nomination, onToggle: (allow_self_nomination) => set({ allow_self_nomination }) })
             )
         )
       ),

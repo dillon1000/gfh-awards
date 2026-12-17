@@ -11,12 +11,16 @@ defmodule AwardsWeb.AwardController do
       user_id = conn.assigns.user && conn.assigns.user.id
       scope = Voting.scope(award)
       roles = scope.roles
-      nominees = scope |> Voting.nominees(user_id) |> visible_to(conn)
+      nominees = scope |> Voting.nominees(user_id) |> visible_to(conn) |> refresh_messages()
       members = people(nominees)
 
       me =
         if user_id do
-          Serial.me(Voting.status(user_id, scope), Voting.my_ballot(award.id, user_id), Voting.my_nominations(award.id, user_id))
+          Serial.me(
+            Voting.status(user_id, scope),
+            Voting.my_ballot(award.id, user_id),
+            Voting.my_nominations(award.id, user_id)
+          )
         end
 
       json(conn, %{
@@ -36,7 +40,8 @@ defmodule AwardsWeb.AwardController do
 
   def nominate(conn, %{"id" => id} = params) do
     with {:ok, award, _season} <- load(conn, id),
-         {:ok, nomination} <- Voting.nominate(conn.assigns.user.id, award, Map.drop(params, ["id"])) do
+         {:ok, nomination} <-
+           Voting.nominate(conn.assigns.user.id, award, Map.drop(params, ["id"])) do
       render_nominee(conn, award, nomination.nominee_id)
     end
   end
@@ -72,17 +77,41 @@ defmodule AwardsWeb.AwardController do
     end
   end
 
+  defp refresh_messages(nominees) do
+    fresh =
+      nominees
+      |> Enum.map(& &1.nominee)
+      |> Enum.filter(&match?(%Awards.Seasons.Entry{message_id: id} when is_binary(id), &1))
+      |> Awards.Messages.refresh()
+      |> Map.new(&{&1.id, &1})
+
+    Enum.map(nominees, fn
+      %{nominee: %Awards.Seasons.Entry{id: id}} = n when is_map_key(fresh, id) ->
+        %{n | nominee: fresh[id]}
+
+      n ->
+        n
+    end)
+  end
+
   defp visible_to(nominees, conn) do
     if conn.assigns.is_member or conn.assigns.is_admin,
       do: nominees,
-      else: Enum.reject(nominees, &(match?(%Awards.Members.Member{}, &1.nominee) and &1.nominations == 0))
+      else:
+        Enum.reject(
+          nominees,
+          &(match?(%Awards.Members.Member{}, &1.nominee) and &1.nominations == 0)
+        )
   end
 
   def people(nominees) do
     nominees
     |> Enum.flat_map(fn
-      %{nominee: %Awards.Seasons.Entry{} = e} -> Enum.reject([e.created_by | e.member_ids], &is_nil/1)
-      _ -> []
+      %{nominee: %Awards.Seasons.Entry{} = e} ->
+        Enum.reject([e.created_by | e.member_ids], &is_nil/1)
+
+      _ ->
+        []
     end)
     |> Members.by_ids()
   end

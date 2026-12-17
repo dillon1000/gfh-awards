@@ -78,7 +78,13 @@ export interface Subject {
 }
 
 export const subjectName = (subject: Subject): string =>
-  subject.member !== null ? subject.member.display_name : subject.entry !== null ? subject.entry.text : subject.id
+  subject.member !== null
+    ? subject.member.display_name
+    : subject.entry?.message !== null && subject.entry?.message !== undefined
+    ? `${subject.entry.message.author.display_name ?? subject.entry.message.author.username ?? "Someone"}'s message`
+    : subject.entry !== null
+    ? subject.entry.text
+    : subject.id
 
 export const entryIdOf = (nomineeId: string): number | null => {
   const m = /^entry:(\d+)$/.exec(nomineeId)
