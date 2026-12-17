@@ -7,6 +7,8 @@ defmodule Awards.Application do
 
   @impl true
   def start(_type, _args) do
+    AwardsWeb.Plugs.ServerHeaders.attach()
+
     children = [
       AwardsWeb.Telemetry,
       Awards.Repo,

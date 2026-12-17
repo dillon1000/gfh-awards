@@ -9,6 +9,7 @@ import { Command, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { ToastProvider } from "effect/ui/kit"
 import { MemberLine, SubjectView } from "../../components/common.ts"
+import { MemberSearch } from "../../components/MemberSearch.ts"
 import { Button, IconButton, LinkButton } from "../../ui/Button.ts"
 import { ColorPicker } from "../../ui/ColorPicker.ts"
 import { Field, Input, Textarea } from "../../ui/Field.ts"
@@ -238,23 +239,22 @@ export const AwardEditor = Html.component({
       }).children(
         h.div.class("app-box-pad", "app-stack").children(
           d.nominee_type !== "entry" &&
-            h.div.class("app-combobox").children(
-              h.span.class("ui-input-wrap").children(
-                h.span.class("ui-input-lead").children(Icon(h, "magnifying-glass", { size: 15 })),
-                h.input.class("ui-control", "ui-input").attrs({ placeholder: "Add a member", "aria-label": "Add a member" }).value(model.q)
-                  .on("input", ({ value }) => EditorMessage.EditedSearch({ q: value }))
-              ),
-              model.q.trim() !== "" &&
-                h.ul.class("app-combobox-list", "ui-popup").attr("role", "listbox").children(
-                  results.length === 0
-                    ? h.li.class("app-combobox-note").children("No one by that name.")
-                    : results.map((m) =>
-                      h.li.key(m.id).class("app-combobox-option").attr("role", "option")
-                        .on("click", EditorMessage.ClickedAddMember({ id: m.id, name: memberName(m) }))
-                        .children(MemberLine(h, m, { size: 24, sub: `@${m.username}` }))
-                    )
-                )
-            ),
+            MemberSearch(h, {
+              key: "add-member",
+              props: {
+                label: "Add a member",
+                placeholder: "Add a member",
+                query: model.q,
+                results,
+                loading: AsyncResult.isInitial(h.queries.search) || h.queries.search.waiting,
+                marked: (nominees ?? []).map((n) => n.id),
+                markLabel: "Added"
+              },
+              onEmit: {
+                Typed: ({ q }) => EditorMessage.EditedSearch({ q }),
+                Picked: ({ member }) => EditorMessage.ClickedAddMember({ id: member.id, name: memberName(member) })
+              }
+            }),
           d.nominee_type !== "member" &&
             h.form.class("app-add-own").on("submit", EditorMessage.SubmittedEntry()).children(
               h.span.class("app-add-own-icon").children(Icon(h, "pencil-simple", { size: 15 })),

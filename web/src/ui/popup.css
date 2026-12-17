@@ -7,6 +7,8 @@
   padding: 0;
   background: none;
   overflow: visible;
+  width: max-content;
+  max-width: calc(100vw - 24px);
 }
 .ui-popup {
   background-color: var(--raised);
@@ -20,7 +22,7 @@
 }
 .ui-popup[data-starting-style], .ui-popup[data-ending-style] { opacity: 0; scale: 0.97; transition-duration: 100ms; }
 .ui-popup[data-instant] { transition-duration: 0ms; }
-.ui-popup-list { min-width: 200px; padding: 4px; border-radius: 10px; max-height: calc(var(--available-height, 480px) - 8px); overflow-y: auto; }
+.ui-popup-list { min-width: 200px; max-width: min(420px, calc(100vw - 24px)); padding: 4px; border-radius: 10px; max-height: calc(var(--available-height, 480px) - 8px); overflow-y: auto; }
 .ui-popup-panel { border-radius: var(--radius-lg); }
 .ui-popup-item {
   display: grid;

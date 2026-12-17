@@ -1,7 +1,7 @@
 defmodule AwardsWeb.FallbackController do
   use AwardsWeb, :controller
 
-  def not_found(conn, _params), do: call(conn, {:error, :not_found})
+  def call(conn, :not_found), do: call(conn, {:error, :not_found})
 
   def call(conn, {:error, %Ecto.Changeset{} = cs}) do
     details = AwardsWeb.Serial.errors(cs)

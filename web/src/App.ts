@@ -182,12 +182,14 @@ const AppNoDeps = Html.component({
               })
           )
         ),
-        user !== null && !user.is_member &&
-          h.div.class("app-banner").attr("role", "note").children(
-            Icon(h, "info", { size: 16, weight: "fill" }),
-            `You're logged in but not in ${me?.guild?.name ?? "the server"}, so you can look around but not vote.`
-          ),
-        h.main.class("app-main").attr("id", "main").children(page)
+        h.main.class("app-main").attr("id", "main").children(
+          user !== null && !user.is_member &&
+            h.div.class("app-banner").attr("role", "note").children(
+              Icon(h, "info", { size: 16, weight: "fill" }),
+              `You're logged in but not in ${me?.guild?.name ?? "the server"}, so you can look around but not vote.`
+            ),
+          page
+        )
       ),
       NavDrawer(h, {
         key: "drawer",

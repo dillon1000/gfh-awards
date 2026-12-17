@@ -43,7 +43,7 @@
 .app-user-button:hover, .app-user-button[data-popup-open] { background-color: var(--raised); color: var(--text); }
 .app-user-name { font-weight: 500; color: var(--text); font-size: var(--text-sm); }
 .app-banner {
-  display: flex; align-items: center; gap: 8px; margin: 0 var(--layout-gutter) 8px; padding: 10px 14px;
+  display: flex; align-items: center; gap: 8px; margin: 12px 12px 0; padding: 10px 14px;
   border-radius: var(--radius-lg); background: var(--yellow-soft); color: var(--yellow); font-size: var(--text-sm);
 }
 
@@ -57,10 +57,26 @@
   min-width: 0;
 }
 
+/*
+ * The panel's edge, pinned to the viewport. The page scrolls the document, so without this the
+ * panel's corners scroll away and content runs square under the top bar and off the bottom.
+ * The frame-coloured spread hides whatever scrolls past the rounded edge.
+ */
+.app::after {
+  content: "";
+  position: fixed;
+  inset: var(--layout-top) var(--layout-gutter) var(--layout-gutter);
+  z-index: calc(var(--layer-sticky) - 1);
+  border-radius: var(--radius-xl);
+  box-shadow: 0 0 0 1px var(--line), 0 0 0 100vmax var(--frame);
+  pointer-events: none;
+}
+
 @media (max-width: 860px) {
   .app-nav, .app-user-name { display: none; }
   .app-menu-button { display: inline-grid; }
   .app-main { margin: 0; border-radius: var(--radius-xl) var(--radius-xl) 0 0; }
+  .app::after { inset: var(--layout-top) 0 0; border-radius: var(--radius-xl) var(--radius-xl) 0 0; }
   .app-top { padding-inline: 8px; }
 }
 

@@ -115,7 +115,7 @@ export const ColorPicker = Html.component({
     const { hsv } = model
     const shade = hsvToHex(hsv)
     return Popover(h, {
-      props: { open: model.open, side: "bottom", align: "end", sideOffset: 8 },
+      props: { open: model.open, side: "bottom", align: "end", sideOffset: 8, collisionPadding: 16 },
       onEmit: {
         RequestedOpen: () => ColorPickerMessage.RequestedOpenPanel(),
         RequestedClose: () => ColorPickerMessage.RequestedClosePanel(),

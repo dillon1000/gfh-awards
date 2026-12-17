@@ -8,6 +8,7 @@ import { Command, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { ToastProvider } from "effect/ui/kit"
 import { MemberLine, SubjectView } from "../../components/common.ts"
+import { MemberSearch } from "../../components/MemberSearch.ts"
 import { Button, IconButton } from "../../ui/Button.ts"
 import { Field, Textarea } from "../../ui/Field.ts"
 import { Icon } from "../../ui/Icon.ts"
@@ -20,9 +21,6 @@ const Mode = Schema.Literals(["member", "entry"])
 const NominateMessage = UiSchema.TaggedEnum({
   SwitchedMode: { mode: Mode },
   EditedQuery: { q: Schema.String },
-  MovedHighlight: { by: Schema.Number },
-  PressedEnter: {},
-  PressedEscape: {},
   PickedMember: { member: Member },
   ClearedPick: {},
   EditedReason: { text: Schema.String },
@@ -41,7 +39,6 @@ export const NominatePanel = Html.component({
   model: Schema.Struct({
     mode: Mode,
     q: Schema.String,
-    highlight: Schema.Number,
     picked: Schema.NullOr(Member),
     reason: Schema.String,
     writeIn: Schema.String,
@@ -60,7 +57,6 @@ export const NominatePanel = Html.component({
   init: ($) => ({
     mode: nomineeTypeOf($.props.award) === "entry" ? "entry" as const : "member" as const,
     q: "",
-    highlight: 0,
     picked: null,
     reason: "",
     writeIn: "",
@@ -72,14 +68,7 @@ export const NominatePanel = Html.component({
     const results = AsyncResult.isSuccess($.queries.search) ? $.queries.search.value.members : []
     return NominateMessage.match(message, {
       SwitchedMode: ({ mode }) => $.evolve({ mode, error: null }),
-      EditedQuery: ({ q }) => $.evolve({ q, highlight: 0, error: null }),
-      MovedHighlight: ({ by }) =>
-        results.length === 0 ? $.model : $.evolve({ highlight: (($.model.highlight + by) % results.length + results.length) % results.length }),
-      PressedEnter: () => {
-        const member = results[$.model.highlight]
-        return member === undefined ? $.model : $.evolve({ picked: member, q: "" })
-      },
-      PressedEscape: () => $.evolve({ q: "" }),
+      EditedQuery: ({ q }) => $.evolve({ q, error: null }),
       PickedMember: ({ member }) => $.evolve({ picked: member, q: "", error: null }),
       ClearedPick: () => $.evolve({ picked: null }),
       EditedReason: ({ text }) => $.evolve({ reason: text }),
@@ -132,46 +121,23 @@ export const NominatePanel = Html.component({
         MemberLine(h, model.picked, { size: 28, sub: `@${model.picked.username}` }),
         IconButton(h, { label: "Pick someone else", size: "sm" }).on("click", NominateMessage.ClearedPick()).children(Icon(h, "x", { size: 14 }))
       )
-      : h.div.class("app-combobox").children(
-        h.span.class("ui-input-wrap").children(
-          h.span.class("ui-input-lead").children(Icon(h, "magnifying-glass", { size: 15 })),
-          h.input.class("ui-control", "ui-input").attrs({
-            id: "nominee-search",
-            type: "text",
-            role: "combobox",
-            autocomplete: "off",
-            placeholder: "Search members",
-            "aria-expanded": listOpen ? "true" : "false",
-            "aria-controls": "nominee-options",
-            "aria-activedescendant": listOpen && results[model.highlight] !== undefined ? `opt-${results[model.highlight]!.id}` : undefined
-          }).value(model.q)
-            .on("input", ({ value }) => NominateMessage.EditedQuery({ q: value }))
-            .on("keydown", ({ key }) =>
-              key === "ArrowDown" ? NominateMessage.MovedHighlight({ by: 1 })
-              : key === "ArrowUp" ? NominateMessage.MovedHighlight({ by: -1 })
-              : key === "Enter" ? NominateMessage.PressedEnter()
-              : key === "Escape" ? NominateMessage.PressedEscape()
-              : undefined, { preventDefault: true })
-        ),
-        listOpen &&
-          h.ul.class("app-combobox-list", "ui-popup").attrs({ id: "nominee-options", role: "listbox", "aria-label": "Members" }).children(
-            AsyncResult.isInitial(search) || (AsyncResult.isSuccess(search) && search.waiting && results.length === 0)
-              ? h.li.class("app-combobox-note").children(Spinner(h, { size: 14 }), "Searching…")
-              : results.length === 0
-              ? h.li.class("app-combobox-note").children("No one by that name.")
-              : results.map((member, i) =>
-                h.li.key(member.id).class("app-combobox-option").attrs({
-                  id: `opt-${member.id}`,
-                  role: "option",
-                  "aria-selected": i === model.highlight ? "true" : "false",
-                  "data-highlighted": i === model.highlight ? "" : undefined
-                }).on("click", NominateMessage.PickedMember({ member })).children(
-                  MemberLine(h, member, { size: 24, sub: `@${member.username}` }),
-                  nominees.some((n) => n.id === member.id) && h.span.class("app-count").children("Nominated")
-                )
-              )
-          )
-      )
+      : MemberSearch(h, {
+        key: "nominee-search",
+        props: {
+          id: "nominee-search",
+          label: "Search members",
+          placeholder: "Search members",
+          query: model.q,
+          results,
+          loading: AsyncResult.isInitial(search) || search.waiting,
+          marked: nominees.map((n) => n.id),
+          markLabel: "Nominated"
+        },
+        onEmit: {
+          Typed: ({ q }) => NominateMessage.EditedQuery({ q }),
+          Picked: ({ member }) => NominateMessage.PickedMember({ member })
+        }
+      })
 
     return h.section.class("app-nominate").attr("aria-label", "Nominate").children(
       h.div.class("app-ballot-head").children(

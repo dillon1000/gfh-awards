@@ -70,6 +70,29 @@ Results:
 For the text method "standings" is [] and "winners" holds the winning answer texts.
 When not visible: { "award_id": 3, "visible": false, "reveal": "after_close" | "published" }
 
+## Response headers
+
+Every response, API or page, carries what served it:
+
+| Header | Example |
+| --- | --- |
+| `x-powered-by` | `Phoenix/1.8.19 Elixir/1.19.7` |
+| `x-runtime` | `Erlang/OTP 28 (ERTS 16.4.0.9)` |
+| `x-http-server` | `Bandit/1.16.0` |
+| `x-database` | `PostgreSQL via Ecto/3.15.0 Postgrex/0.23.1` |
+| `x-jobs` | `Oban/2.24.3` |
+| `x-app` | `gfh-awards/0.1.0` |
+| `x-commit`, `x-branch`, `x-deployment-id`, `x-replica-id`, `x-region`, `x-environment` | From Railway, when set |
+| `x-node`, `x-schedulers` | The BEAM node and its online schedulers |
+| `x-request-id` | One id per request, also in the logs |
+| `x-route` | `SeasonController#index`, `static` or `none` |
+| `x-viewer` | `guest`, `user`, `member` or `admin` |
+| `x-response-time`, `x-db-time`, `x-db-queries` | `21.84ms`, `19.96ms`, `4` |
+| `server-timing` | `db;dur=19.96;desc="4 queries", app;dur=1.88, total;dur=21.84`, shown in the browser's network timing tab |
+| `x-uptime`, `x-beam-processes`, `x-beam-memory`, `x-beam-run-queue` | Live VM stats |
+
+Plus `x-content-type-options: nosniff`, `x-frame-options: DENY`, `referrer-policy: strict-origin-when-cross-origin` and `x-permitted-cross-domain-policies: none`.
+
 ## Auth
 GET  /auth/discord                → 302 to Discord OAuth (scope identify). Optional ?return_to=/path
 GET  /auth/discord/callback       → sets session, 302 to return_to or /

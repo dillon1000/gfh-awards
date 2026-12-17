@@ -1,0 +1,5 @@
+.app-member-search-popup { width: max(var(--anchor-width), 240px); max-width: calc(100vw - 24px); }
+.app-combobox-option { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; padding: 6px 8px; border-radius: var(--radius-md); cursor: pointer; }
+.app-combobox-option[data-highlighted] { background: var(--hover); }
+.app-combobox-note { display: flex; align-items: center; gap: 8px; padding: 10px; font-size: var(--text-sm); color: var(--text-faint); }
+.app-combobox-note:empty { display: none; }

@@ -59,7 +59,8 @@ export const Menu = Html.component({
         open: model.open,
         items: h.props.items.map((item) => ({ value: item.value, label: item.label, disabled: item.disabled === true })),
         align: h.props.align ?? "start",
-        sideOffset: 6
+        sideOffset: 6,
+        collisionPadding: 16
       },
       onEmit: {
         RequestedOpen: () => MenuMessage.RequestedOpenMenu(),

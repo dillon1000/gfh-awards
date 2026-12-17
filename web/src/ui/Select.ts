@@ -55,6 +55,8 @@ export const Select = Html.component({
         value: h.props.value,
         items: h.props.options.map((o) => ({ value: o.value, label: o.label })),
         sideOffset: 6,
+        collisionPadding: 16,
+        align: h.props.variant === "inline" ? "end" : "start",
         alignItemWithTrigger: false,
         disabled: h.props.disabled === true,
         ...(h.props.id === undefined ? {} : { id: h.props.id })
