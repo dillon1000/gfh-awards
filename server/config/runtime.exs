@@ -67,8 +67,11 @@ if config_env() == :prod do
       :crypto.hash(:sha512, "gfh-awards-secret-key-base:" <> database_url) |> Base.encode64()
 
   host =
-    System.get_env("PHX_HOST") || System.get_env("RAILWAY_PUBLIC_DOMAIN") ||
-      (System.get_env("PUBLIC_URL") && URI.parse(System.get_env("PUBLIC_URL")).host) || "localhost"
+    (System.get_env("PHX_HOST") || System.get_env("RAILWAY_PUBLIC_DOMAIN") ||
+       (System.get_env("PUBLIC_URL") && URI.parse(System.get_env("PUBLIC_URL")).host) || "localhost")
+    |> String.trim()
+    |> String.replace(~r{^[a-z]+://}i, "")
+    |> String.trim_trailing("/")
 
   config :awards, :dns_cluster_query, System.get_env("DNS_CLUSTER_QUERY")
 
