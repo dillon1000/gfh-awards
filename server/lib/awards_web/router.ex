@@ -22,6 +22,10 @@ defmodule AwardsWeb.Router do
     plug AwardsWeb.Plugs.Require, :user
   end
 
+  pipeline :guild_member do
+    plug AwardsWeb.Plugs.Require, :guild_member
+  end
+
   pipeline :admin do
     plug AwardsWeb.Plugs.Require, :admin
   end
@@ -52,9 +56,6 @@ defmodule AwardsWeb.Router do
     get "/seasons/:slug/results", SeasonController, :results
     get "/awards/:id", AwardController, :show
     get "/awards/:id/results", AwardController, :results
-    get "/members", MemberController, :index
-    get "/members/:id", MemberController, :show
-    get "/roles", MemberController, :roles
   end
 
   scope "/api", AwardsWeb do
@@ -64,6 +65,14 @@ defmodule AwardsWeb.Router do
     delete "/awards/:id/nominations/:nominee_id", AwardController, :unnominate
     put "/awards/:id/ballot", AwardController, :vote
     delete "/awards/:id/ballot", AwardController, :retract
+  end
+
+  scope "/api", AwardsWeb do
+    pipe_through [:api, :guild_member]
+
+    get "/members", MemberController, :index
+    get "/members/:id", MemberController, :show
+    get "/roles", MemberController, :roles
     get "/insights", InsightsController, :show
   end
 

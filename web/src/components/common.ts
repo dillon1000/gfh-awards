@@ -34,7 +34,7 @@ export const PageFailure = <M>(h: Html.H<M>, result: AsyncResult.AsyncResult<unk
     )
   }
   if (error?.code === "forbidden" || error?.status === 403) {
-    return Page(h).children(Empty(h, { icon: "lock", title: "Admins only", description: error.message }))
+    return Page(h).children(Empty(h, { icon: "lock", title: "Not for you", description: error.message }))
   }
   if (error?.code === "unauthorized" || error?.status === 401) {
     return Page(h).children(

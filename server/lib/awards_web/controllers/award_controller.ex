@@ -11,7 +11,7 @@ defmodule AwardsWeb.AwardController do
       user_id = conn.assigns.user && conn.assigns.user.id
       scope = Voting.scope(award)
       roles = scope.roles
-      nominees = Voting.nominees(scope, user_id)
+      nominees = scope |> Voting.nominees(user_id) |> visible_to(conn)
       members = people(nominees)
 
       me =
@@ -70,6 +70,12 @@ defmodule AwardsWeb.AwardController do
       nil -> json(conn, %{nominee: nil})
       n -> json(conn, %{nominee: Serial.nominee(n, people([n]), scope.roles)})
     end
+  end
+
+  defp visible_to(nominees, conn) do
+    if conn.assigns.is_member or conn.assigns.is_admin,
+      do: nominees,
+      else: Enum.reject(nominees, &(match?(%Awards.Members.Member{}, &1.nominee) and &1.nominations == 0))
   end
 
   def people(nominees) do

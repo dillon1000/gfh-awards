@@ -7,6 +7,14 @@ defmodule AwardsWeb.Plugs.Require do
     if conn.assigns[:user], do: conn, else: halt_with(conn, 401, "unauthorized", "Log in first.")
   end
 
+  def call(conn, :guild_member) do
+    cond do
+      is_nil(conn.assigns[:user]) -> halt_with(conn, 401, "unauthorized", "Log in first.")
+      conn.assigns[:is_member] or conn.assigns[:is_admin] -> conn
+      true -> halt_with(conn, 403, "forbidden", "Only server members can see this.")
+    end
+  end
+
   def call(conn, :admin) do
     cond do
       is_nil(conn.assigns[:user]) -> halt_with(conn, 401, "unauthorized", "Log in first.")

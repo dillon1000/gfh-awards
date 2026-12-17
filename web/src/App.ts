@@ -95,8 +95,12 @@ const AppNoDeps = Html.component({
     const section = sectionOf(model.route)
     const links: ReadonlyArray<{ key: Section; label: string; href: string; icon: IconName }> = [
       { key: "seasons", label: "Seasons", href: AppRoute.Home.href(), icon: "trophy" },
-      { key: "members", label: "Members", href: AppRoute.Members.href(), icon: "users" },
-      { key: "insights", label: "Insights", href: AppRoute.Insights.href(), icon: "chart-bar" },
+      ...(user !== null && (user.is_member || user.is_admin)
+        ? [
+          { key: "members" as const, label: "Members", href: AppRoute.Members.href(), icon: "users" as const },
+          { key: "insights" as const, label: "Insights", href: AppRoute.Insights.href(), icon: "chart-bar" as const }
+        ]
+        : []),
       ...(user?.is_admin === true
         ? [{ key: "admin" as const, label: "Admin", href: AppRoute.Admin.href(), icon: "gear-six" as const }]
         : [])
