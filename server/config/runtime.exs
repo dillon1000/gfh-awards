@@ -34,7 +34,10 @@ config :awards, :discord,
     admin_ids: System.get_env("ADMIN_DISCORD_IDS", "") |> String.split(~r/[\s,]+/, trim: true)
   )
 
-config :awards, :public_url, System.get_env("PUBLIC_URL")
+config :awards,
+       :public_url,
+       System.get_env("PUBLIC_URL") ||
+         (System.get_env("RAILWAY_PUBLIC_DOMAIN") && "https://" <> System.get_env("RAILWAY_PUBLIC_DOMAIN"))
 
 if config_env() == :prod do
   database_url =
@@ -61,12 +64,11 @@ if config_env() == :prod do
   # variable instead.
   secret_key_base =
     System.get_env("SECRET_KEY_BASE") ||
-      raise """
-      environment variable SECRET_KEY_BASE is missing.
-      You can generate one by calling: mix phx.gen.secret
-      """
+      :crypto.hash(:sha512, "gfh-awards-secret-key-base:" <> database_url) |> Base.encode64()
 
-  host = System.get_env("PHX_HOST") || "example.com"
+  host =
+    System.get_env("PHX_HOST") || System.get_env("RAILWAY_PUBLIC_DOMAIN") ||
+      (System.get_env("PUBLIC_URL") && URI.parse(System.get_env("PUBLIC_URL")).host) || "localhost"
 
   config :awards, :dns_cluster_query, System.get_env("DNS_CLUSTER_QUERY")
 
