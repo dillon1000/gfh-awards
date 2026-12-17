@@ -8,6 +8,13 @@ defmodule Awards.Slug do
     end
   end
 
+  @doc "Ignores nil for columns that can't be null, keeping the current or default value."
+  def drop_nils(cs, fields) do
+    Enum.reduce(fields, cs, fn f, cs ->
+      if Map.has_key?(cs.changes, f) and is_nil(cs.changes[f]), do: delete_change(cs, f), else: cs
+    end)
+  end
+
   def slugify(text) do
     text
     |> String.downcase()

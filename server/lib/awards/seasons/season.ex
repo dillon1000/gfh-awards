@@ -27,6 +27,8 @@ defmodule Awards.Seasons.Season do
     season
     |> cast(attrs, [:slug, :title, :description, :status, :banner_emoji, :results_visibility,
       :nominations_open_at, :nominations_close_at, :voting_open_at, :voting_close_at])
+    |> Awards.Slug.drop_nils([:status, :banner_emoji, :results_visibility])
+    |> blank_description()
     |> Awards.Slug.ensure(:title)
     |> validate_required([:slug, :title, :status])
     |> validate_length(:title, max: 120)
@@ -34,5 +36,9 @@ defmodule Awards.Seasons.Season do
     |> validate_inclusion(:status, @statuses)
     |> validate_inclusion(:results_visibility, @visibility)
     |> unique_constraint(:slug)
+  end
+
+  defp blank_description(cs) do
+    if is_nil(get_field(cs, :description)), do: put_change(cs, :description, ""), else: cs
   end
 end

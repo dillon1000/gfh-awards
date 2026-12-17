@@ -21,6 +21,7 @@ defmodule Awards.Seasons.Rule do
   def changeset(rule, attrs) do
     rule
     |> cast(attrs, [:season_id, :award_id, :kind, :name, :expression, :message, :enabled, :position])
+    |> Awards.Slug.drop_nils([:message, :enabled, :position])
     |> validate_required([:season_id, :kind, :name, :expression])
     |> validate_inclusion(:kind, @kinds)
     |> validate_length(:expression, max: 2000)

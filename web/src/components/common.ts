@@ -58,6 +58,7 @@ export const loginHref = () => `/auth/discord?return_to=${encodeURIComponent(loc
 export const LoginButton = <M>(h: Html.H<M>, label = "Log in with Discord") =>
   h.a.class("ui-button", "app-discord").attrs({
     href: loginHref(),
+    rel: "external",
     "data-variant": "primary",
     "data-size": "md",
     "data-track": "login"

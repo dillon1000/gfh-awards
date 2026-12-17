@@ -50,6 +50,10 @@ defmodule Awards.Seasons.Award do
     award
     |> cast(attrs, [:slug, :title, :description, :emoji, :position, :method, :ranked_mode, :max_choices, :score_max,
       :tiers, :text_max_length, :nominee_type, :nominee_source, :min_nominations, :nominations_per_voter, :allow_self_vote, :allow_self_nomination])
+    |> Awards.Slug.drop_nils([:emoji, :position, :method, :ranked_mode, :max_choices, :score_max, :tiers,
+      :text_max_length, :nominee_type, :nominee_source, :min_nominations, :nominations_per_voter,
+      :allow_self_vote, :allow_self_nomination])
+    |> blank_description()
     |> Awards.Slug.ensure(:title)
     |> validate_required([:slug, :title, :method, :nominee_source])
     |> validate_length(:title, max: 120)
@@ -113,5 +117,9 @@ defmodule Awards.Seasons.Award do
 
   defp normalize_choices(cs) do
     if get_field(cs, :method) == "plurality", do: put_change(cs, :max_choices, 1), else: cs
+  end
+
+  defp blank_description(cs) do
+    if is_nil(get_field(cs, :description)), do: put_change(cs, :description, ""), else: cs
   end
 end

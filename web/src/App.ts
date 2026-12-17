@@ -154,6 +154,7 @@ const AppNoDeps = Html.component({
               : user === null
               ? h.a.class("ui-button").attrs({
                 href: loginHref(),
+                rel: "external",
                 "data-variant": "primary",
                 "data-size": "sm",
                 "data-track": "login"
@@ -203,7 +204,7 @@ const AppNoDeps = Html.component({
           h.nav.class("app-drawer-nav").attr("aria-label", "Main").children(links.map((link) => navLink(link, true))),
           user === null
             ? h.div.class("app-drawer-foot").children(
-              h.a.class("ui-button").attrs({ href: loginHref(), "data-variant": "primary", "data-size": "md" })
+              h.a.class("ui-button").attrs({ href: loginHref(), rel: "external", "data-variant": "primary", "data-size": "md" })
                 .children(DiscordLogo(h), "Log in with Discord")
             )
             : h.div.class("app-drawer-foot").children(

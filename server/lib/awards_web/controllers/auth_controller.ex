@@ -35,8 +35,11 @@ defmodule AwardsWeb.AuthController do
       |> redirect(to: return_to)
     else
       other ->
-        Logger.warning("Discord login failed: #{inspect(other)}")
-        redirect(conn, to: "/?login=failed")
+        Logger.warning("Discord login failed: #{inspect(other)} on #{conn.host}")
+
+        if get_session(conn, :user_id),
+          do: redirect(conn, to: get_session(conn, :return_to) || "/"),
+          else: redirect(conn, to: "/?login=failed")
     end
   end
 
@@ -47,9 +50,19 @@ defmodule AwardsWeb.AuthController do
     conn |> configure_session(drop: true) |> send_resp(204, "")
   end
 
-  defp redirect_uri(conn) do
-    base = Application.get_env(:awards, :public_url) || AwardsWeb.Endpoint.url()
-    _ = conn
+  @doc "The callback on whichever domain the visitor is using, so the state cookie survives the round trip."
+  def redirect_uri(conn) do
+    configured = Application.get_env(:awards, :public_url) || AwardsWeb.Endpoint.url()
+
+    base =
+      if URI.parse(configured).host == conn.host do
+        configured
+      else
+        proto = conn |> get_req_header("x-forwarded-proto") |> List.first() || Atom.to_string(conn.scheme)
+        port = if conn.port in [80, 443] or get_req_header(conn, "x-forwarded-proto") != [], do: "", else: ":#{conn.port}"
+        "#{proto}://#{conn.host}#{port}"
+      end
+
     String.trim_trailing(base, "/") <> "/auth/discord/callback"
   end
 
