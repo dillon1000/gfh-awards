@@ -236,6 +236,9 @@ export const VisibleResults = Schema.Struct({
   award_id: Schema.Number,
   method: Method,
   visible: Schema.Literal(true),
+  /** Only admins can see these yet: members get them when `reveal` happens. */
+  admin_only: Schema.optional(Schema.Boolean),
+  reveal: Schema.optional(Schema.NullOr(Schema.String)),
   total_ballots: Schema.Number,
   total_weight: Schema.Number,
   standings: Schema.Array(Standing),

@@ -72,6 +72,8 @@ Results:
 For the text method "standings" is [] and "winners" holds the winning answer texts.
 When not visible: { "award_id": 3, "visible": false, "reveal": "after_close" | "published" }
 
+Admins always get the tally. `admin_only: true` marks one members can't see yet, with `reveal` saying when they will. The award page keeps it behind a "Show results" button.
+
 ## Response headers
 
 Every response, API or page, carries what served it:

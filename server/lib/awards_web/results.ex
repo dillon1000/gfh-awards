@@ -41,6 +41,8 @@ defmodule AwardsWeb.Results do
         award_id: award.id,
         method: award.method,
         visible: true,
+        admin_only: not Seasons.results_visible?(season, false),
+        reveal: reveal(season),
         total_ballots: tally.total_ballots,
         total_weight: tally.total_weight,
         standings: standings,
@@ -49,7 +51,10 @@ defmodule AwardsWeb.Results do
         answers: tally.answers
       }
     else
-      %{award_id: award.id, visible: false, reveal: if(season.results_visibility == "published", do: "published", else: "after_close")}
+      %{award_id: award.id, visible: false, reveal: reveal(season)}
     end
   end
+
+  defp reveal(season),
+    do: if(season.results_visibility == "published", do: "published", else: "after_close")
 end

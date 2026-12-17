@@ -4,11 +4,12 @@ import { methodLabel, nomineeTypeOf, rankedModeOf, statusLabel, statusTone, text
 import { AppRoute } from "#routes"
 import { Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { Head } from "effect/ui"
+import { Head, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { LoginButton, PageFailure, PageSkeleton, SubjectView } from "../../components/common.ts"
 import { Markdown } from "../../components/markdown.ts"
 import { Badge } from "../../ui/Badge.ts"
+import { Button } from "../../ui/Button.ts"
 import { plural } from "../../ui/format.ts"
 import { Icon } from "../../ui/Icon.ts"
 import { Meta } from "../../ui/Meta.ts"
@@ -18,7 +19,8 @@ import { TimeAgo } from "../../ui/TimeAgo.ts"
 import "./award.css"
 import { Ballot } from "./Ballot.ts"
 import { NominatePanel } from "./Nominate.ts"
-import { ResultsView } from "./Results.ts"
+import { RankedChoiceExplainer } from "./RankedChoiceExplainer.ts"
+import { ResultsView, revealText } from "./Results.ts"
 import { readableOn } from "./tierColor.ts"
 
 const sourceText = (award: Award) => {
@@ -35,6 +37,8 @@ const sourceText = (award: Award) => {
       return "Anyone can add their own while voting."
   }
 }
+
+const AwardPageMessage = UiSchema.TaggedEnum({ ClickedShowResults: {}, ClickedHideResults: {} })
 
 const kindLabel = { voter: "Who can vote", nominee: "Who can be nominated", weight: "Vote weight" } as const
 
@@ -103,18 +107,22 @@ const Facts = <M>(h: Html.H<M>, award: Award) =>
 export const AwardPage = Html.component({
   name: "AwardPage",
   props: Schema.Struct({ id: Schema.Number, slug: Schema.NullOr(Schema.String) }),
-  model: Schema.Struct({}),
-  message: Schema.Never,
+  model: Schema.Struct({ peek: Schema.Boolean }),
+  message: AwardPageMessage,
   queries: {
     me: { query: GetMe, args: () => ({}) },
     detail: { query: GetAward, args: ({ props }) => ({ id: props.id }) },
     results: { query: GetAwardResults, args: ({ props }) => ({ id: props.id }) }
   }
 }).make({
-  init: () => ({}),
-  update: ($) => $.model,
+  init: () => ({ peek: false }),
+  update: ($, message) =>
+    AwardPageMessage.match(message, {
+      ClickedShowResults: () => $.evolve({ peek: true }),
+      ClickedHideResults: () => $.evolve({ peek: false })
+    }),
   head: ({ queries }) => [Head.title(AsyncResult.isSuccess(queries.detail) ? queries.detail.value.award.title : "Award")],
-  view: (h) =>
+  view: (h, model) =>
     AsyncResult.match(h.queries.detail, {
       onInitial: () => PageSkeleton(h, 4),
       onFailure: (failure) => PageFailure(h, failure),
@@ -127,6 +135,8 @@ export const AwardPage = Html.component({
         const voting = status === "voting"
         const nominating = status === "nominating"
         const showResults = status === "voting" || status === "closed" || status === "published"
+        const results = AsyncResult.isSuccess(h.queries.results) ? h.queries.results.value : null
+        const adminOnly = results !== null && results.visible && results.admin_only === true
         const seasonHref = AppRoute.Season.href({ params: { slug: season.slug } })
         const blocked = user !== null && my !== null && !my.can_vote && !my.can_nominate && my.reasons.length > 0 &&
           (voting || nominating)
@@ -200,13 +210,29 @@ export const AwardPage = Html.component({
               showResults &&
                 h.section.class("app-panel").attr("aria-label", "Results").children(
                   h.div.class("app-panel-head").children(
-                    h.h2.class("ui-section").children(status === "voting" ? "Live results" : "Results"),
-                    status === "voting" && h.span.class("app-live").children(h.span.class("app-live-dot"), "Live")
+                    h.h2.class("ui-section").children(status === "voting" && !adminOnly ? "Live results" : "Results"),
+                    adminOnly
+                      ? model.peek &&
+                        Button(h, { size: "sm", variant: "ghost" }).on("click", AwardPageMessage.ClickedHideResults())
+                          .children(Icon(h, "eye-slash", { size: 14 }), "Hide")
+                      : status === "voting" && h.span.class("app-live").children(h.span.class("app-live-dot"), "Live")
                   ),
                   AsyncResult.match(h.queries.results, {
                     onInitial: () => h.div.class("app-stack").children(Skeleton(h, { width: "80%", height: 28, radius: 8 }), Skeleton(h, { width: "60%", height: 28, radius: 8 })),
                     onFailure: () => h.p.class("ui-field-error").children("Results couldn't load."),
-                    onSuccess: ({ value }) => ResultsView(h, award, value)
+                    onSuccess: ({ value }) =>
+                      value.visible && value.admin_only === true && !model.peek
+                        ? Empty(h, {
+                          icon: "eye-slash",
+                          title: "Results are hidden",
+                          description: `${revealText(value.reveal)} You're an admin, so you can look now.`,
+                          action: [Button(h, { size: "sm" }).on("click", AwardPageMessage.ClickedShowResults()).children("Show results")]
+                        })
+                        : h.div.class("app-stack").children(
+                          value.visible && value.admin_only === true &&
+                            h.p.class("app-admin-preview").children(Icon(h, "eye", { size: 14 }), revealText(value.reveal), " Only admins can see these now."),
+                          ResultsView(h, award, value)
+                        )
                   })
                 )
             ),
@@ -214,6 +240,8 @@ export const AwardPage = Html.component({
               award.description !== null && award.description !== "" &&
                 Box(h, { title: "About" }).children(h.div.class("app-box-pad").children(Markdown(h, award.description))),
               Box(h, { title: "How it works" }).children(h.div.class("app-box-pad").children(Facts(h, award))),
+              award.method === "ranked" && rankedModeOf(award) === "irv" &&
+                Box(h, { title: "How does ranked choice voting work?" }).children(RankedChoiceExplainer(h, { key: "rcv", props: {} })),
               rules.length > 0 &&
                 Box(h, { title: "Rules", description: "Checked when you vote or nominate." }).children(RuleList(h, rules))
             )

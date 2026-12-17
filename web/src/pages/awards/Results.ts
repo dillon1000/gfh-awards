@@ -15,7 +15,7 @@ import { readableOn } from "./tierColor.ts"
 
 const subjectOf = (s: Standing): Subject => ({ id: s.nominee_id, kind: s.kind, member: s.member, entry: s.entry })
 
-const revealText = (reveal: string | null | undefined) =>
+export const revealText = (reveal: string | null | undefined) =>
   reveal === "after_close" ? "Results show when voting closes." : reveal === "published" ? "Results show when the admins publish them." : "Results aren't public yet."
 
 const pointsLabel = (award: Award, s: Standing) =>

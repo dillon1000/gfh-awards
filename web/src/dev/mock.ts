@@ -131,7 +131,8 @@ const resultsJson = (a: Award) => {
   const visible = a.season_id !== 5 && (season.results_visibility === "live" ? season.status !== "draft" && season.status !== "nominating"
     : season.results_visibility === "after_close" ? season.status === "closed" || season.status === "published"
     : season.status === "published")
-  if (!visible) return { award_id: a.id, visible: false, reveal: season.results_visibility === "live" ? "after_close" : season.results_visibility }
+  const reveal = season.results_visibility === "live" ? "after_close" : season.results_visibility
+  if (!visible && a.season_id === 5) return { award_id: a.id, visible: false, reveal }
   const bs = ballots.filter((b) => b.award_id === a.id)
   const total_weight = bs.reduce((s, b) => s + b.weight, 0)
   const pts = new Map<string, number>()
@@ -210,7 +211,7 @@ const resultsJson = (a: Award) => {
     }
   })
   const winners = a.method === "text" ? answers.slice(0, 1).map((x) => x.text) : standings.slice(0, 1).map((s) => s.nominee_id)
-  return { award_id: a.id, method: a.method, visible: true, total_ballots: bs.length, total_weight, standings, winners, rounds, answers }
+  return { award_id: a.id, method: a.method, visible: true, admin_only: !visible, reveal, total_ballots: bs.length, total_weight, standings, winners, rounds, answers }
 }
 
 const insights = (seasonId: number | null) => {
