@@ -1,0 +1,5 @@
+server/_build
+server/deps
+web/node_modules
+web/dist
+.git

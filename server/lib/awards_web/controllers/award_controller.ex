@@ -1,0 +1,93 @@
+defmodule AwardsWeb.AwardController do
+  use AwardsWeb, :controller
+
+  alias Awards.{Members, Seasons, Voting}
+  alias AwardsWeb.{Results, Serial}
+
+  action_fallback AwardsWeb.FallbackController
+
+  def show(conn, %{"id" => id}) do
+    with {:ok, award, season} <- load(conn, id) do
+      user_id = conn.assigns.user && conn.assigns.user.id
+      scope = Voting.scope(award)
+      roles = scope.roles
+      nominees = Voting.nominees(scope, user_id)
+      members = people(nominees)
+
+      me =
+        if user_id do
+          Serial.me(Voting.status(user_id, scope), Voting.my_ballot(award.id, user_id), Voting.my_nominations(award.id, user_id))
+        end
+
+      json(conn, %{
+        award: Serial.award(award, Seasons.award_stats([award.id])[award.id], me),
+        season: Serial.season(season, nil),
+        nominees: Enum.map(nominees, &Serial.nominee(&1, members, roles)),
+        rules: Enum.map(scope.rules, &Serial.rule/1)
+      })
+    end
+  end
+
+  def results(conn, %{"id" => id}) do
+    with {:ok, award, season} <- load(conn, id) do
+      json(conn, Results.build(award, season, conn.assigns.is_admin))
+    end
+  end
+
+  def nominate(conn, %{"id" => id} = params) do
+    with {:ok, award, _season} <- load(conn, id),
+         {:ok, nomination} <- Voting.nominate(conn.assigns.user.id, award, Map.drop(params, ["id"])) do
+      render_nominee(conn, award, nomination.nominee_id)
+    end
+  end
+
+  def unnominate(conn, %{"id" => id, "nominee_id" => nominee_id}) do
+    with {:ok, award, _} <- load(conn, id),
+         :ok <- Voting.unnominate(conn.assigns.user.id, award, nominee_id) do
+      send_resp(conn, 204, "")
+    end
+  end
+
+  def vote(conn, %{"id" => id} = params) do
+    with {:ok, award, _} <- load(conn, id),
+         {:ok, ballot} <- Voting.cast(conn.assigns.user.id, award, params["choices"]) do
+      json(conn, %{ballot: Serial.ballot(ballot)})
+    end
+  end
+
+  def retract(conn, %{"id" => id}) do
+    with {:ok, award, _} <- load(conn, id),
+         :ok <- Voting.retract(conn.assigns.user.id, award) do
+      send_resp(conn, 204, "")
+    end
+  end
+
+  def render_nominee(conn, award, nominee_id) do
+    scope = Voting.scope(award)
+    nominees = Voting.nominees(scope, conn.assigns.user && conn.assigns.user.id)
+
+    case Enum.find(nominees, &(&1.id == nominee_id)) do
+      nil -> json(conn, %{nominee: nil})
+      n -> json(conn, %{nominee: Serial.nominee(n, people([n]), scope.roles)})
+    end
+  end
+
+  def people(nominees) do
+    nominees
+    |> Enum.flat_map(fn n ->
+      creator = match?(%Awards.Seasons.Entry{}, n.nominee) && n.nominee.created_by
+      if creator, do: [creator], else: []
+    end)
+    |> Members.by_ids()
+  end
+
+  defp load(conn, id) do
+    with %{} = award <- Seasons.get_award(id),
+         %{} = season <- Seasons.get_season(award.season_id),
+         true <- season.status != "draft" or conn.assigns.is_admin do
+      {:ok, award, season}
+    else
+      _ -> {:error, :not_found}
+    end
+  end
+end
