@@ -1,7 +1,7 @@
 import type { Token } from "../ui/CodeEditor.ts"
 
-const KEYWORDS = new Set(["and", "or", "not", "in", "if", "then", "else"])
-const LITERALS = new Set(["true", "false", "null"])
+export const KEYWORDS = new Set(["and", "or", "not", "in", "if", "then", "else"])
+export const LITERALS = new Set(["true", "false", "null"])
 const ROOTS = new Set(["voter", "nominee", "award", "season", "now"])
 
 /** Tokens of the rule language, for the editor's highlighting. Unknown characters are marked invalid. */

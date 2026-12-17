@@ -1,11 +1,12 @@
 import { AdminWrite } from "#api/commands"
 import { GetRuleReference, GetSeason, ListRules, TestRule } from "#api/queries"
 import { type Rule, RuleKind } from "#domain/Api"
+import { applyCompletion, completeRule } from "#domain/ruleComplete"
 import { tokenizeRule } from "#domain/ruleLanguage"
 import { Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, UiSchema } from "effect/ui"
-import { Html } from "effect/ui/html"
+import { Html, HtmlCommand } from "effect/ui/html"
 import { ToastProvider } from "effect/ui/kit"
 import { MemberLine } from "../../components/common.ts"
 import { Badge } from "../../ui/Badge.ts"
@@ -47,6 +48,15 @@ const RulesMessage = UiSchema.TaggedEnum({
   Selected: { id: Schema.Number },
   ClickedNew: {},
   Edited: { draft: RuleDraft },
+  EditedExpression: { value: Schema.String, caret: Schema.NullOr(Schema.Number), inputType: Schema.String },
+  MovedCaret: { caret: Schema.Number },
+  OpenedSuggestions: { caret: Schema.Number },
+  MovedPick: { by: Schema.Number },
+  Accepted: { index: Schema.Number },
+  ClosedSuggestions: {},
+  BlurredExpression: {},
+  PressedTab: { start: Schema.Number, end: Schema.Number },
+  Placed: {},
   ClickedSave: {},
   Saved: { created: Schema.Boolean },
   Failed: { message: Schema.String, position: Schema.NullOr(Schema.Number) },
@@ -56,6 +66,9 @@ const RulesMessage = UiSchema.TaggedEnum({
   Wrote: { title: Schema.String },
   FilteredFilter: { filter: Schema.Literals(["all", "passed", "failed"]) }
 })
+
+const Expression = Html.ref("RuleExpression", "textarea")
+const INDENT = "  "
 
 const kindLabel = { voter: "Who can vote", nominee: "Who can be nominated", weight: "Vote weight" } as const
 const kindHelp = {
@@ -77,7 +90,11 @@ export const RulesTab = Html.component({
     draft: RuleDraft,
     saving: Schema.Boolean,
     error: Schema.NullOr(Schema.Struct({ message: Schema.String, position: Schema.NullOr(Schema.Number) })),
-    filter: Schema.Literals(["all", "passed", "failed"])
+    filter: Schema.Literals(["all", "passed", "failed"]),
+    caret: Schema.Number,
+    suggest: Schema.Boolean,
+    pick: Schema.Number,
+    escaped: Schema.Boolean
   }),
   message: RulesMessage,
   queries: {
@@ -99,10 +116,26 @@ export const RulesTab = Html.component({
     }
   }
 }).make({
-  init: () => ({ selected: null, loaded: false, draft: blank, saving: false, error: null, filter: "all" as const }),
+  init: () => ({
+    selected: null,
+    loaded: false,
+    draft: blank,
+    saving: false,
+    error: null,
+    filter: "all" as const,
+    caret: 0,
+    suggest: false,
+    pick: 0,
+    escaped: false
+  }),
   update: ($, message) => {
     const rules = AsyncResult.isSuccess($.queries.rules) ? $.queries.rules.value.rules : []
     const ruleBy = (id: number) => rules.find((r) => r.id === id)
+    const reference = AsyncResult.isSuccess($.queries.reference) ? $.queries.reference.value : null
+    const expression = $.model.draft.expression
+    const place = (value: string, caret: number, suggest: boolean) =>
+      $.evolve({ draft: { ...$.model.draft, expression: value }, caret, suggest, pick: 0, escaped: false, error: null })
+        .run(HtmlCommand.select(Expression, () => RulesMessage.Placed(), { start: caret }))
     return RulesMessage.match(message, {
       LoadedRules: ({ first }) => {
         if ($.model.loaded) return $.model
@@ -114,7 +147,33 @@ export const RulesTab = Html.component({
         return rule === undefined ? $.model : $.evolve({ selected: id, draft: draftOf(rule), error: null })
       },
       ClickedNew: () => $.evolve({ selected: null, draft: { ...blank, name: "New rule", expression: "voter.days_in_server >= 7" }, error: null }),
-      Edited: ({ draft }) => $.evolve({ draft, error: null }),
+      Edited: ({ draft }) => $.evolve({ draft, error: null, ...(draft.expression === expression ? {} : { suggest: false }) }),
+      EditedExpression: ({ value, caret, inputType }) =>
+        $.evolve({
+          draft: { ...$.model.draft, expression: value },
+          caret: caret ?? value.length,
+          suggest: inputType === "insertText" || ($.model.suggest && inputType.startsWith("delete")),
+          pick: 0,
+          escaped: false,
+          error: null
+        }),
+      MovedCaret: ({ caret }) => (caret === $.model.caret ? $.model : $.evolve({ caret, suggest: false })),
+      OpenedSuggestions: ({ caret }) => $.evolve({ caret, suggest: true, pick: 0 }),
+      MovedPick: ({ by }) => {
+        const count = completeRule(expression, $.model.caret, reference)?.items.length ?? 0
+        return count === 0 ? $.model : $.evolve({ pick: ((($.model.pick + by) % count) + count) % count })
+      },
+      Accepted: ({ index }) => {
+        const completions = completeRule(expression, $.model.caret, reference)
+        const item = completions?.items[Math.min(index, completions.items.length - 1)]
+        if (completions === null || item === undefined) return $.evolve({ suggest: false })
+        const next = applyCompletion(expression, completions, item)
+        return place(next.value, next.caret, false)
+      },
+      ClosedSuggestions: () => $.evolve({ suggest: false, escaped: !$.model.suggest }),
+      BlurredExpression: () => $.evolve({ suggest: false, escaped: false }),
+      PressedTab: ({ start, end }) => place(expression.slice(0, start) + INDENT + expression.slice(end), start + INDENT.length, false),
+      Placed: () => $.model,
       ClickedSave: () => {
         const d = $.model.draft
         if (d.name.trim() === "") return $.evolve({ error: { message: "Give the rule a name.", position: null } })
@@ -181,6 +240,23 @@ export const RulesTab = Html.component({
     const saved = model.selected === null ? null : rules?.find((r) => r.id === model.selected) ?? null
     const dirty = saved === null || JSON.stringify(draftOf(saved)) !== JSON.stringify(d)
     const testing = AsyncResult.isInitial(test) && d.expression.trim() !== "" || (AsyncResult.isSuccess(test) && test.waiting)
+    const completions = model.suggest ? completeRule(d.expression, model.caret, reference) : null
+    const pick = completions === null ? 0 : Math.min(model.pick, completions.items.length - 1)
+    const onKeyDown = (k: Html.KeyPayload) => {
+      if (k.composing) return undefined
+      if (completions !== null) {
+        if (k.key === "ArrowDown") return RulesMessage.MovedPick({ by: 1 })
+        if (k.key === "ArrowUp") return RulesMessage.MovedPick({ by: -1 })
+        if ((k.key === "Tab" && !k.shift) || k.key === "Enter") return RulesMessage.Accepted({ index: pick })
+        if (k.key === "Escape") return RulesMessage.ClosedSuggestions()
+      }
+      if (k.key === "Escape") return RulesMessage.ClosedSuggestions()
+      if (k.key === " " && k.ctrl && k.selectionStart !== null) return RulesMessage.OpenedSuggestions({ caret: k.selectionStart })
+      if (k.key === "Tab" && !k.shift && !k.ctrl && !k.alt && !k.meta && !model.escaped && k.selectionStart !== null) {
+        return RulesMessage.PressedTab({ start: k.selectionStart, end: k.selectionEnd ?? k.selectionStart })
+      }
+      return undefined
+    }
     const results = tested === null ? [] : tested.results.filter((r) => model.filter === "all" || (model.filter === "passed" ? r.passed : !r.passed))
 
     return h.div.class("app-admin-split").children(
@@ -260,8 +336,18 @@ export const RulesTab = Html.component({
                   tokenize: tokenizeRule,
                   placeholder: "voter.days_in_server >= 30",
                   error: shownError,
-                  status: testing ? "Checking…" : tested?.ok === true ? "Looks good" : "GFH rules",
-                  onInput: (expression) => set({ expression })
+                  status: testing ? "Checking…" : tested?.ok === true ? "Looks good" : "Ctrl+Space for suggestions",
+                  ref: Expression,
+                  onInput: (value, { caret, inputType }) => RulesMessage.EditedExpression({ value, caret, inputType }),
+                  onKeyDown,
+                  onCaret: (caret) => RulesMessage.MovedCaret({ caret }),
+                  onBlur: RulesMessage.BlurredExpression(),
+                  suggestions: completions === null ? null : {
+                    items: completions.items,
+                    active: pick,
+                    caret: completions.to,
+                    onPick: (index) => RulesMessage.Accepted({ index })
+                  }
                 })
               ]
             }),
