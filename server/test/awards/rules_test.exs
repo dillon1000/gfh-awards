@@ -21,6 +21,16 @@ defmodule Awards.RulesTest do
     assert {:ok, 3} = Rules.evaluate("len([1, 2, 3]) # comment", env())
   end
 
+  test "involves matches a member or a write-in linked to them" do
+    couple = %{"id" => "entry:7", "kind" => "entry", "member_ids" => ["1", "2"]}
+    assert {:ok, true} = Rules.evaluate("involves(nominee, voter)", env(%{}, couple))
+    assert {:ok, false} = Rules.evaluate("involves(nominee, voter)", env(%{"id" => "3"}, couple))
+    assert {:ok, true} = Rules.evaluate("involves(nominee, voter)", env(%{}, %{"id" => "1", "member_ids" => ["1"]}))
+    assert {:ok, true} = Rules.evaluate("involves(nominee, \"2\")", env(%{}, couple))
+    assert {:ok, false} = Rules.evaluate("involves(nominee, voter)", env())
+    assert {:ok, true} = Rules.evaluate("voter.id in nominee.member_ids", env(%{}, couple))
+  end
+
   test "reports parse errors with positions" do
     assert {:error, %{position: 17}} = Rules.parse("voter.days_in >= )")
     assert {:error, %{message: "Unclosed string"}} = Rules.parse("has_role(voter, \"x)")

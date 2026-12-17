@@ -19,6 +19,7 @@ defmodule Awards.Rules.Context do
       "nick" => m.nick,
       "roles" => m.role_ids |> Enum.map(&roles_by_id[&1]) |> Enum.reject(&is_nil/1) |> Enum.map(& &1.name),
       "role_ids" => m.role_ids,
+      "member_ids" => [m.id],
       "joined_at" => m.joined_at && DateTime.to_iso8601(m.joined_at),
       "days_in_server" => days(m.joined_at, now),
       "account_age_days" => days(created_at(m.id), now),
@@ -45,6 +46,7 @@ defmodule Awards.Rules.Context do
       "text" => entry.text,
       "roles" => [],
       "role_ids" => [],
+      "member_ids" => entry.member_ids || [],
       "boosting_days" => 0,
       "nominations" => Map.get(extras, :nominations, 0),
       "nominations_season" => Map.get(extras, :nominations_season, 0)

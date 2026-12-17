@@ -14,7 +14,7 @@ defmodule AwardsWeb.Results do
         resolved
         |> Map.values()
         |> Enum.flat_map(fn
-          %Awards.Seasons.Entry{created_by: c} when is_binary(c) -> [c]
+          %Awards.Seasons.Entry{} = e -> Enum.reject([e.created_by | e.member_ids], &is_nil/1)
           _ -> []
         end)
         |> Members.by_ids()

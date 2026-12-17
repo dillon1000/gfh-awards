@@ -1,6 +1,6 @@
 import { AdminWrite } from "#api/commands"
 import { GetAward, GetSeason, ListMembers } from "#api/queries"
-import { Award, DEFAULT_TIERS, Method, NomineeSource, NomineeType, RankedMode, Tier } from "#domain/Api"
+import { Award, DEFAULT_TIERS, Member, Method, NomineeSource, NomineeType, RankedMode, Tier } from "#domain/Api"
 import { entryIdOf, memberName, methodLabel, nomineeTypeOf, rankedModeOf, subjectName, textMaxOf, tiersOf } from "#domain/awards"
 import { awardHref } from "#routes"
 import { Schema } from "effect"
@@ -10,6 +10,8 @@ import { Html } from "effect/ui/html"
 import { ToastProvider } from "effect/ui/kit"
 import { MemberLine, SubjectView } from "../../components/common.ts"
 import { MemberSearch } from "../../components/MemberSearch.ts"
+import { PeoplePicker } from "../../components/PeoplePicker.ts"
+import { Avatar } from "../../ui/Avatar.ts"
 import { Button, IconButton, LinkButton } from "../../ui/Button.ts"
 import { ColorPicker } from "../../ui/ColorPicker.ts"
 import { Field, Input, Textarea } from "../../ui/Field.ts"
@@ -94,6 +96,8 @@ const EditorMessage = UiSchema.TaggedEnum({
   EditedSearch: { q: Schema.String },
   ClickedAddMember: { id: Schema.String, name: Schema.String },
   EditedEntry: { text: Schema.String },
+  LinkedPeople: { members: Schema.Array(Member) },
+  ClickedUnlink: { entryId: Schema.Number, memberIds: Schema.Array(Schema.String), name: Schema.String },
   SubmittedEntry: {},
   ClickedRemoveNominee: { id: Schema.String },
   ClickedHideEntry: { entryId: Schema.Number },
@@ -113,7 +117,8 @@ export const AwardEditor = Html.component({
     confirming: Schema.Boolean,
     error: Schema.NullOr(Schema.String),
     q: Schema.String,
-    entry: Schema.String
+    entry: Schema.String,
+    links: Schema.Array(Member)
   }),
   message: EditorMessage,
   queries: {
@@ -125,7 +130,7 @@ export const AwardEditor = Html.component({
     }
   }
 }).make({
-  init: ($) => ({ draft: draftOf($.props.award), saving: false, confirming: false, error: null, q: "", entry: "" }),
+  init: ($) => ({ draft: draftOf($.props.award), saving: false, confirming: false, error: null, q: "", entry: "", links: [] }),
   update: ($, message) => {
     const id = $.props.award.id
     const done = (title: string) => Command.match({
@@ -163,11 +168,23 @@ export const AwardEditor = Html.component({
       ClickedAddMember: ({ id: nomineeId, name }) =>
         $.evolve({ q: "" }).run(write("POST", `/api/admin/awards/${id}/nominees`, { nominee_id: nomineeId }).pipe(done(`Added ${name}`))),
       EditedEntry: ({ text }) => $.evolve({ entry: text }),
+      LinkedPeople: ({ members }) => $.evolve({ links: members }),
       SubmittedEntry: () => {
         const text = $.model.entry.trim()
         if (text === "") return $.model
-        return $.evolve({ entry: "" }).run(write("POST", `/api/admin/awards/${id}/nominees`, { text }).pipe(done("Entry added")))
+        const memberIds = $.model.links.map((m) => m.id)
+        return $.evolve({ entry: "", links: [] }).run(
+          write("POST", `/api/admin/awards/${id}/nominees`, memberIds.length === 0 ? { text } : { text, member_ids: memberIds })
+            .pipe(done("Entry added"))
+        )
       },
+      ClickedUnlink: ({ entryId, memberIds, name }) =>
+        $.run(AdminWrite.make({
+          method: "PUT",
+          path: `/api/admin/entries/${entryId}/members`,
+          body: { member_ids: memberIds },
+          touches: ["seasons", "awards", "results"]
+        }).pipe(done(`Unlinked ${name}`))),
       ClickedRemoveNominee: ({ id: nomineeId }) =>
         $.run(write("DELETE", `/api/admin/awards/${id}/nominees/${encodeURIComponent(nomineeId)}`).pipe(done("Removed from the ballot"))),
       ClickedHideEntry: ({ entryId }) =>
@@ -262,6 +279,18 @@ export const AwardEditor = Html.component({
                 .value(model.entry).on("input", ({ value }) => EditorMessage.EditedEntry({ text: value })),
               Button(h, { size: "sm" }).attr("type", "submit").children("Add")
             ),
+          d.nominee_type !== "member" &&
+            Field(h, {
+              label: "People in the entry (optional)",
+              hint: "Linked people can be matched with involves(nominee, voter) in rules. Adding the same text again links more people.",
+              children: [
+                PeoplePicker(h, {
+                  key: "links",
+                  props: { label: "People in the entry", placeholder: "Link a person", selected: model.links, max: 10 },
+                  onEmit: { Changed: ({ members }) => EditorMessage.LinkedPeople({ members }) }
+                })
+              ]
+            }),
           nominees === null
             ? Skeleton(h, { width: "70%", height: 14 })
             : nominees.length === 0
@@ -269,8 +298,27 @@ export const AwardEditor = Html.component({
             : h.ul.class("app-mine-list").children(
               nominees.map((n) => {
                 const entryId = entryIdOf(n.id)
+                const linked = n.entry?.members ?? []
                 return h.li.key(n.id).class("app-mine-row").children(
-                  SubjectView(h, n, { size: 24, compact: true }),
+                  h.span.class("app-entry-admin").children(
+                    SubjectView(h, n, { size: 24, compact: true, people: false }),
+                    entryId !== null && linked.length > 0 &&
+                      h.span.class("app-people-chips").children(
+                        linked.map((p) =>
+                          h.span.key(p.id).class("app-people-chip").children(
+                            Avatar(h, { id: p.id, name: memberName(p), image: p.avatar_url }, 20),
+                            h.span.class("app-people-chip-name").children(memberName(p)),
+                            h.button.class("app-people-chip-remove").attrs({ type: "button", "aria-label": `Unlink ${memberName(p)}` })
+                              .on("click", EditorMessage.ClickedUnlink({
+                                entryId,
+                                memberIds: linked.filter((x) => x.id !== p.id).map((x) => x.id),
+                                name: memberName(p)
+                              }))
+                              .children(Icon(h, "x", { size: 12, weight: "bold" }))
+                          )
+                        )
+                      )
+                  ),
                   h.span.class("app-rank-actions").children(
                     entryId !== null &&
                       IconButton(h, { label: "Hide this entry everywhere", size: "sm" }).on("click", EditorMessage.ClickedHideEntry({ entryId }))

@@ -9,6 +9,7 @@ import { Html } from "effect/ui/html"
 import { ToastProvider } from "effect/ui/kit"
 import { MemberLine, SubjectView } from "../../components/common.ts"
 import { MemberSearch } from "../../components/MemberSearch.ts"
+import { PeoplePicker } from "../../components/PeoplePicker.ts"
 import { Button, IconButton } from "../../ui/Button.ts"
 import { Field, Textarea } from "../../ui/Field.ts"
 import { Icon } from "../../ui/Icon.ts"
@@ -25,6 +26,7 @@ const NominateMessage = UiSchema.TaggedEnum({
   ClearedPick: {},
   EditedReason: { text: Schema.String },
   EditedWriteIn: { text: Schema.String },
+  LinkedPeople: { members: Schema.Array(Member) },
   Submitted: {},
   Nominated: { name: Schema.String },
   Failed: { message: Schema.String },
@@ -42,6 +44,7 @@ export const NominatePanel = Html.component({
     picked: Schema.NullOr(Member),
     reason: Schema.String,
     writeIn: Schema.String,
+    linked: Schema.Array(Member),
     saving: Schema.Boolean,
     error: Schema.NullOr(Schema.String)
   }),
@@ -60,6 +63,7 @@ export const NominatePanel = Html.component({
     picked: null,
     reason: "",
     writeIn: "",
+    linked: [],
     saving: false,
     error: null
   }),
@@ -73,6 +77,7 @@ export const NominatePanel = Html.component({
       ClearedPick: () => $.evolve({ picked: null }),
       EditedReason: ({ text }) => $.evolve({ reason: text }),
       EditedWriteIn: ({ text }) => $.evolve({ writeIn: text, error: null }),
+      LinkedPeople: ({ members }) => $.evolve({ linked: members, error: null }),
       Submitted: () => {
         const { mode, picked, writeIn, reason } = $.model
         if (mode === "member" && picked === null) return $.evolve({ error: "Pick someone first." })
@@ -87,6 +92,7 @@ export const NominatePanel = Html.component({
             awardId: award.id,
             nomineeId: mode === "member" ? picked?.id ?? null : null,
             text: mode === "entry" ? writeIn.trim() : null,
+            memberIds: mode === "entry" ? $.model.linked.map((m) => m.id) : [],
             reason: reason.trim()
           }).pipe(Command.match({
             onSuccess: () => NominateMessage.Nominated({ name }),
@@ -95,7 +101,7 @@ export const NominatePanel = Html.component({
         )
       },
       Nominated: ({ name }) =>
-        $.evolve({ saving: false, picked: null, writeIn: "", reason: "", q: "" })
+        $.evolve({ saving: false, picked: null, writeIn: "", linked: [], reason: "", q: "" })
           .send(ToastProvider, toast("success", `Nominated ${name}`)),
       Failed: ({ message }) => $.evolve({ saving: false, error: message }),
       ClickedWithdraw: ({ id, name }) =>
@@ -169,6 +175,19 @@ export const NominatePanel = Html.component({
             children: [
               h.input.class("ui-control", "ui-input").attrs({ id: "write-in", maxlength: String(limit), placeholder: "The cheese incident" })
                 .value(model.writeIn).on("input", ({ value }) => NominateMessage.EditedWriteIn({ text: value }))
+            ]
+          }),
+        model.mode === "entry" &&
+          Field(h, {
+            label: "Who's it about? (optional)",
+            id: "linked-people",
+            hint: "Link the people in it, like both halves of a couple. Rules can use this, and the same people always count as one entry.",
+            children: [
+              PeoplePicker(h, {
+                key: "linked",
+                props: { id: "linked-people", label: "Who's it about", placeholder: "Add a person", selected: model.linked, max: 10 },
+                onEmit: { Changed: ({ members }) => NominateMessage.LinkedPeople({ members }) }
+              })
             ]
           }),
         Field(h, {

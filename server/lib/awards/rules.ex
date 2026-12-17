@@ -87,7 +87,8 @@ defmodule Awards.Rules do
       {"nominations", "number", "Nominations received for this award."},
       {"nominations_season", "number", "Nominations received this season."},
       {"ballots_cast", "number", "Ballots cast this season."},
-      {"logins", "number", "Times logged in to the site (0 if never)."}
+      {"logins", "number", "Times logged in to the site (0 if never)."},
+      {"member_ids", "list", "Members this is about: a member's own id, or the members linked to a write-in."}
     ]
 
     variables =
@@ -110,6 +111,8 @@ defmodule Awards.Rules do
         %{kind: "voter", expression: "not has_role(voter, \"Muted\")", doc: "Muted members can't vote."},
         %{kind: "nominee", expression: "not nominee.is_bot and nominee.in_guild", doc: "Only current, human members."},
         %{kind: "nominee", expression: "nominee.id != voter.id", doc: "No voting for yourself."},
+        %{kind: "nominee", expression: "not involves(nominee, voter)",
+          doc: "Nobody votes for a write-in they're linked to, like their own relationship."},
         %{kind: "nominee", expression: "nominee.nominations >= 2", doc: "Needs two nominations to be on the ballot."},
         %{kind: "nominee", expression: "nominee.kind == \"member\" or len(nominee.text) <= 120", doc: "Keep write-ins short."},
         %{kind: "nominee", expression: "not matches(lower(coalesce(nominee.text, \"\")), \"slur|nsfw\")", doc: "Filter write-ins by pattern."},

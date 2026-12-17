@@ -5,7 +5,7 @@ export interface Member {
   id: string; username: string; display_name: string; avatar_url: string | null; roles: Array<Role>
   joined_at: string | null; is_bot: boolean; in_guild: boolean
 }
-export interface Entry { id: number; text: string; created_by: Member | null; created_at: string | null; hidden?: boolean }
+export interface Entry { id: number; text: string; created_by: Member | null; created_at: string | null; hidden?: boolean; member_ids?: Array<string> }
 export interface Tier { key: string; label: string; points: number; color: string }
 export interface Rule {
   id: number; scope: "season" | "award"; season_id: number; award_id: number | null; kind: "voter" | "nominee" | "weight"
@@ -146,10 +146,16 @@ const award = (season_id: number, a: Partial<Award> & Pick<Award, "slug" | "titl
 
 export const entries: Array<Entry> = []
 let entrySeq = 40
-export const addEntry = (text: string, by: Member | null): Entry => {
+export const addEntry = (text: string, by: Member | null, memberIds: ReadonlyArray<string> = []): Entry => {
+  const ids = [...new Set(memberIds)].sort()
+  const samePeople = ids.length === 0 ? undefined : entries.find((e) => (e.member_ids ?? []).join() === ids.join())
+  if (samePeople !== undefined) return samePeople
   const existing = entries.find((e) => norm(e.text) === norm(text))
-  if (existing !== undefined) return existing
-  const entry = { id: entrySeq++, text, created_by: by, created_at: new Date().toISOString() }
+  if (existing !== undefined) {
+    existing.member_ids = [...new Set([...(existing.member_ids ?? []), ...ids])].sort()
+    return existing
+  }
+  const entry = { id: entrySeq++, text, created_by: by, created_at: new Date().toISOString(), member_ids: ids }
   entries.push(entry)
   return entry
 }

@@ -57,7 +57,10 @@ const seasonJson = (s: Season) => {
 
 const entryJson = (id: number) => {
   const e = entries.find((x) => x.id === id)
-  return e === undefined ? null : { id: e.id, text: e.text, created_by: e.created_by, created_at: e.created_at }
+  return e === undefined ? null : {
+    id: e.id, text: e.text, created_by: e.created_by, created_at: e.created_at,
+    members: (e.member_ids ?? []).map((m) => members.find((x) => x.id === m)).filter((m) => m !== undefined).map(plain)
+  }
 }
 
 const subject = (id: string) => {
@@ -270,6 +273,7 @@ const reference = {
   functions: [
     { name: "has_role", signature: "has_role(member, \"Name\")", doc: "True if the member has the role." },
     { name: "has_any_role", signature: "has_any_role(member, [\"A\", \"B\"])", doc: "True if the member has any of the roles." },
+    { name: "involves", signature: "involves(nominee, member)", doc: "True when the nominee is that member, or a write-in linked to them, like a relationship they're in." },
     { name: "len", signature: "len(x)", doc: "Length of a list or string." },
     { name: "lower", signature: "lower(s)", doc: "Lower-cases a string." },
     { name: "contains", signature: "contains(x, y)", doc: "True if list or string x contains y." },
@@ -283,6 +287,7 @@ const reference = {
   examples: [
     { kind: "voter", expression: "voter.days_in_server >= 30", doc: "Only members with 30+ days." },
     { kind: "nominee", expression: "not has_role(nominee, \"Mod\")", doc: "Mods can't be nominated." },
+    { kind: "nominee", expression: "not involves(nominee, voter)", doc: "Nobody votes for a write-in they're linked to, like their own relationship." },
     { kind: "weight", expression: "if voter.is_booster then 2 else 1", doc: "Boosters' ballots count double." },
     { kind: "nominee", expression: "nominee.kind == \"member\" or len(nominee.text) <= 80", doc: "Keep write-ins short." }
   ]
@@ -398,8 +403,12 @@ const handle = async (method: string, path: string, query: URLSearchParams, req:
     const a = findAward(m![1]!)
     if (seasonOf(a).status !== "nominating") throw new HttpError(409, "closed", "Nominations are closed.")
     let id = typeof body["nominee_id"] === "string" ? body["nominee_id"] : null
-    if (id === null && typeof body["text"] === "string") id = `entry:${addEntry(body["text"].trim(), plain(me!)).id}`
+    const linked = Array.isArray(body["member_ids"]) ? body["member_ids"].map(String) : []
+    if (id === null && typeof body["text"] === "string") id = `entry:${addEntry(body["text"].trim(), plain(me!), linked).id}`
     if (id === null) throw new HttpError(422, "invalid", "Pick someone to nominate.")
+    if (linked.includes(me!.id) && rulesFor(a, "nominee").some((r) => r.expression.includes("involves("))) {
+      throw new HttpError(403, "ineligible", "You can't vote for your own relationship.")
+    }
     if (id === me!.id && !a.allow_self_nomination) throw new HttpError(422, "ineligible", "You can't nominate yourself.")
     const mine = nominations.filter((n) => n.award_id === a.id && n.by === me!.id)
     if (mine.some((n) => n.nominee_id === id)) throw new HttpError(422, "invalid", "You already nominated them.")
@@ -522,7 +531,8 @@ const handle = async (method: string, path: string, query: URLSearchParams, req:
   if (route("POST", /^\/api\/admin\/awards\/(\d+)\/nominees$/)) {
     const a = findAward(m![1]!)
     let id = typeof body["nominee_id"] === "string" ? body["nominee_id"] : null
-    if (id === null && typeof body["text"] === "string") id = `entry:${addEntry(body["text"], plain(me!)).id}`
+    const linked = Array.isArray(body["member_ids"]) ? body["member_ids"].map(String) : []
+    if (id === null && typeof body["text"] === "string") id = `entry:${addEntry(body["text"], plain(me!), linked).id}`
     if (id === null) throw new HttpError(422, "invalid", "Pick a member or write an entry.")
     if (!a.fixed.includes(id)) a.fixed.push(id)
     return [200, { nominee: nomineeJson(a, id) }]
@@ -532,6 +542,11 @@ const handle = async (method: string, path: string, query: URLSearchParams, req:
     const id = decodeURIComponent(m![2]!)
     a.fixed = a.fixed.filter((x) => x !== id)
     return [204, null]
+  }
+  if (route("PUT", /^\/api\/admin\/entries\/(\d+)\/members$/)) {
+    const e = entries.find((x) => x.id === Number(m![1])); if (e === undefined) throw notFound()
+    e.member_ids = Array.isArray(body["member_ids"]) ? [...new Set(body["member_ids"].map(String))].sort() : []
+    return [200, { entry: entryJson(e.id) }]
   }
   if (route("DELETE", /^\/api\/admin\/entries\/(\d+)$/)) {
     const e = entries.find((x) => x.id === Number(m![1])); if (e === undefined) throw notFound()

@@ -121,7 +121,14 @@ defmodule AwardsWeb.Serial do
   end
 
   def entry(%Awards.Seasons.Entry{} = e, members, roles) do
-    %{id: e.id, text: e.text, created_by: member(members[e.created_by], roles), created_at: e.inserted_at, hidden: e.hidden}
+    %{
+      id: e.id,
+      text: e.text,
+      created_by: member(members[e.created_by], roles),
+      created_at: e.inserted_at,
+      hidden: e.hidden,
+      members: e.member_ids |> Enum.map(&members[&1]) |> Enum.reject(&is_nil/1) |> Enum.map(&member(&1, roles))
+    }
   end
 
   @doc "id, kind, member and entry fields shared by nominees and standings."

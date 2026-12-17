@@ -89,6 +89,7 @@ defmodule AwardsWeb.Router do
     post "/awards/:id/nominees", AwardController, :add_nominee
     delete "/awards/:id/nominees/:nominee_id", AwardController, :remove_nominee
     delete "/entries/:id", AwardController, :hide_entry
+    put "/entries/:id/members", AwardController, :set_entry_members
     get "/rules", RuleController, :index
     get "/rules/reference", RuleController, :reference
     post "/rules/test", RuleController, :test

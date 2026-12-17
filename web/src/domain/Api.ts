@@ -123,7 +123,9 @@ export const Entry = Schema.Struct({
   id: Schema.Number,
   text: Schema.String,
   created_by: Schema.NullOr(Member),
-  created_at: Schema.NullOr(Schema.String)
+  created_at: Schema.NullOr(Schema.String),
+  /** The members a write-in is about, like the two people in a relationship. */
+  members: Schema.optional(Schema.Array(Member))
 })
 export type Entry = typeof Entry.Type
 

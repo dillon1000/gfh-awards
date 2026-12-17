@@ -9,7 +9,11 @@ defmodule AwardsWeb.Admin.AwardController do
   def create(conn, %{"id" => season_id} = params) do
     with %{} = season <- Seasons.get_season(season_id),
          {:ok, award} <- Seasons.create_award(season, Map.drop(params, ["id"])) do
-      Analytics.track_server("award_created", conn.assigns.user.id, %{award_id: award.id, method: award.method})
+      Analytics.track_server("award_created", conn.assigns.user.id, %{
+        award_id: award.id,
+        method: award.method
+      })
+
       conn |> put_status(201) |> json(%{award: Serial.award(award, nil)})
     end
   end
@@ -39,7 +43,8 @@ defmodule AwardsWeb.Admin.AwardController do
 
   def add_nominee(conn, %{"id" => id} = params) do
     with %{} = award <- Seasons.get_award(id),
-         {:ok, nominee_id} <- Voting.add_fixed_nominee(award, Map.drop(params, ["id"]), conn.assigns.user.id) do
+         {:ok, nominee_id} <-
+           Voting.add_fixed_nominee(award, Map.drop(params, ["id"]), conn.assigns.user.id) do
       AwardsWeb.AwardController.render_nominee(conn, award, nominee_id)
     end
   end
@@ -48,6 +53,25 @@ defmodule AwardsWeb.Admin.AwardController do
     with %{} = award <- Seasons.get_award(id),
          :ok <- Voting.remove_fixed_nominee(award, nominee_id) do
       send_resp(conn, 204, "")
+    end
+  end
+
+  def set_entry_members(conn, %{"id" => id} = params) do
+    with {n, ""} <- Integer.parse(id),
+         {:ok, entry} <-
+           Voting.set_entry_members(n, params["member_ids"] || [], conn.assigns.user.id) do
+      json(conn, %{
+        entry:
+          Serial.entry(
+            entry,
+            Awards.Members.by_ids(Enum.reject([entry.created_by | entry.member_ids], &is_nil/1)),
+            Awards.Members.roles_by_id()
+          )
+      })
+    else
+      :error -> {:error, :not_found}
+      {_, _} -> {:error, :not_found}
+      other -> other
     end
   end
 

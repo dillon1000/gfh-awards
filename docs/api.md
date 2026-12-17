@@ -43,7 +43,9 @@ Award:
           "ballot": Ballot | null, "my_nominations": ["123"] } }   // "me" only when logged in
 
 Nominee ids: a member's Discord id ("123") or a write-in entry "entry:42".
-Entry: { "id": 42, "text": "the 3am cheese incident", "created_by": Member | null, "created_at": iso }
+Entry: { "id": 42, "text": "the 3am cheese incident", "created_by": Member | null, "created_at": iso, "members": [Member] }
+  // members: the people a write-in is about, like both halves of a couple. A write-in linked to exactly the
+  // same people as an existing one is the same entry, whatever its wording.
 
 Choice: { "nominee_id": "123" | "entry:42" | null, "rank": 1 | null, "score": 4 | null, "tier": "S" | null, "text": "string" | null }
 Ballot: { "award_id": 3, "choices": [Choice], "weight": 1.0, "updated_at": iso }
@@ -104,7 +106,7 @@ GET  /api/me → { "user": null | { ...Member, "is_admin": true, "is_member": tr
 GET  /api/seasons                      → { "seasons": [Season] }   (drafts only for admins)
 GET  /api/seasons/:slug                → { "season": Season, "awards": [Award], "rules": [Rule] }
 GET  /api/awards/:id                   → { "award": Award, "season": Season, "nominees": [Nominee], "rules": [Rule] }
-POST /api/awards/:id/nominations       body { "nominee_id": "123" | "entry:42", "reason": "optional text" }  or  { "text": "write-in entry", "reason": "..." } (entry/mixed types) → { "nominee": Nominee }
+POST /api/awards/:id/nominations       body { "nominee_id": "123" | "entry:42", "reason": "optional text" }  or  { "text": "write-in entry", "member_ids": ["1", "2"], "reason": "..." } (entry/mixed types; member_ids optional, up to 10) → { "nominee": Nominee }
 DELETE /api/awards/:id/nominations/:nominee_id → 204   (removes MY nomination)
 PUT  /api/awards/:id/ballot            body { "choices": [{ "nominee_id": "123", "rank": 1, "score": null }] } → { "ballot": Ballot }
 DELETE /api/awards/:id/ballot          → 204
@@ -141,7 +143,8 @@ POST   /api/admin/seasons/:id/awards      body Award fields → { "award": Award
 PATCH  /api/admin/awards/:id              partial → { "award": Award }
 DELETE /api/admin/awards/:id              → 204
 POST   /api/admin/seasons/:id/awards/order  body { "ids": [3,1,2] } → 204
-POST   /api/admin/awards/:id/nominees     body { "nominee_id": "123" } or { "text": "entry text" } (fixed list) → { "nominee": Nominee }
+POST   /api/admin/awards/:id/nominees     body { "nominee_id": "123" } or { "text": "entry text", "member_ids": ["1", "2"] } (fixed list) → { "nominee": Nominee }
+PUT    /api/admin/entries/:id/members     body { "member_ids": ["1", "2"] } → { "entry": Entry }   (replaces who a write-in is linked to)
 DELETE /api/admin/entries/:id             → 204   (hide an abusive write-in everywhere; its votes stop counting)
 DELETE /api/admin/awards/:id/nominees/:nominee_id → 204
 GET    /api/admin/rules?season_id=1       → { "rules": [Rule] }

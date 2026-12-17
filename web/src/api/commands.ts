@@ -45,6 +45,7 @@ export class Nominate extends Command.Service<Nominate>()("gfh/Nominate", {
     awardId: Schema.Number,
     nomineeId: Schema.NullOr(Schema.String),
     text: Schema.NullOr(Schema.String),
+    memberIds: Schema.optional(Schema.Array(Schema.String)),
     reason: Schema.String
   },
   success: Schema.Void,
@@ -53,10 +54,11 @@ export class Nominate extends Command.Service<Nominate>()("gfh/Nominate", {
 }) {
   static readonly layer = this.toLayer(Effect.gen(function*() {
     const api = yield* Api
-    return ({ awardId, nomineeId, text, reason }) =>
+    return ({ awardId, nomineeId, text, memberIds, reason }) =>
       api.request("POST", `/api/awards/${awardId}/nominations`, null, {
         ...(nomineeId === null ? {} : { nominee_id: nomineeId }),
         ...(text === null ? {} : { text }),
+        ...(memberIds === undefined || memberIds.length === 0 ? {} : { member_ids: memberIds }),
         reason
       }).pipe(Effect.asVoid)
   }))

@@ -17,6 +17,9 @@ const MemberSearchMessage = UiSchema.TaggedEnum({
   PickedId: { id: Schema.String }
 })
 
+/** Names no form, so Enter in the search never submits the form around it. */
+const DETACHED = "member-search-no-form"
+
 export const MemberSearchEvents = UiSchema.TaggedEnum({
   Typed: { q: Schema.String },
   Picked: { member: Member }
@@ -70,6 +73,7 @@ export const MemberSearch = Html.component({
         openOnInputClick: false,
         sideOffset: 6,
         collisionPadding: 16,
+        form: DETACHED,
         ...(h.props.id === undefined ? {} : { id: h.props.id })
       },
       onEmit: {
@@ -88,6 +92,7 @@ export const MemberSearch = Html.component({
           combobox.inputGroup(h.div.class("ui-input-wrap")).children(
             h.span.class("ui-input-lead").children(Icon(h, "magnifying-glass", { size: 15 })),
             combobox.input(h.input.class("ui-control", "ui-input").attrs({
+              form: DETACHED,
               type: "text",
               autocomplete: "off",
               placeholder: h.props.placeholder,

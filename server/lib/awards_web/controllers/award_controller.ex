@@ -80,9 +80,9 @@ defmodule AwardsWeb.AwardController do
 
   def people(nominees) do
     nominees
-    |> Enum.flat_map(fn n ->
-      creator = match?(%Awards.Seasons.Entry{}, n.nominee) && n.nominee.created_by
-      if creator, do: [creator], else: []
+    |> Enum.flat_map(fn
+      %{nominee: %Awards.Seasons.Entry{} = e} -> Enum.reject([e.created_by | e.member_ids], &is_nil/1)
+      _ -> []
     end)
     |> Members.by_ids()
   end

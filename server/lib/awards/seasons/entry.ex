@@ -9,6 +9,7 @@ defmodule Awards.Seasons.Entry do
     field :normalized, :string
     field :created_by, :string
     field :hidden, :boolean, default: false
+    field :member_ids, {:array, :string}, default: []
     timestamps(type: :utc_datetime_usec)
   end
 

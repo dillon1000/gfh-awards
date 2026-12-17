@@ -66,6 +66,38 @@ defmodule Awards.VotingTest do
     assert Tally.count(a, Voting.ballots(a)).winners == []
   end
 
+  test "a relationship rule keeps couples from nominating or voting for themselves", %{season: season} do
+    {:ok, season} = Seasons.update_season(season, %{"status" => "nominating"})
+    a = award(season, %{"method" => "plurality", "nominee_type" => "entry", "min_nominations" => 1})
+
+    {:ok, _} =
+      Seasons.create_rule(%{"season_id" => season.id, "award_id" => a.id, "kind" => "nominee", "name" => "Not your own",
+        "expression" => "not involves(nominee, voter)", "message" => "You can't vote for your own relationship."})
+
+    assert {:error, :ineligible, "You can't vote for your own relationship."} =
+             Voting.nominate("1", a, %{"text" => "Alice & Bob", "member_ids" => ["1", "2"]})
+
+    assert {:ok, n} = Voting.nominate("4", a, %{"text" => "Alice & Bob", "member_ids" => ["2", "1"]})
+    assert {:ok, same} = Voting.nominate("3", a, %{"text" => "bob x alice", "member_ids" => ["1", "2"]})
+    assert same.nominee_id == n.nominee_id
+    assert {:error, :invalid, _} = Voting.nominate("3", a, %{"text" => "Ghosts", "member_ids" => ["999"]})
+
+    {:ok, entry_id} = Awards.Seasons.Entry.parse_id(n.nominee_id)
+    assert Repo.get!(Awards.Seasons.Entry, entry_id).member_ids == ["1", "2"]
+
+    {:ok, _} = Seasons.update_season(season, %{"status" => "voting"})
+    assert {:error, :ineligible, "You can't vote for your own relationship."} = Voting.cast("2", a, [%{"nominee_id" => n.nominee_id}])
+    assert {:ok, _} = Voting.cast("4", a, [%{"nominee_id" => n.nominee_id}])
+
+    scope = Voting.scope(a)
+    assert [%{eligible: false}] = Voting.nominees(scope, "1")
+    assert [%{eligible: true}] = Voting.nominees(scope, "3")
+
+    assert {:ok, entry} = Voting.set_entry_members(entry_id, ["1"], "1")
+    assert entry.member_ids == ["1"]
+    assert {:ok, _} = Voting.cast("2", a, [%{"nominee_id" => n.nominee_id}])
+  end
+
   test "open awards accept write-ins on the ballot", %{season: season} do
     a = award(season, %{"method" => "ranked", "ranked_mode" => "borda", "max_choices" => 3,
       "nominee_type" => "mixed", "nominee_source" => "open"})

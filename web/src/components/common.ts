@@ -107,10 +107,24 @@ export const MemberLine = <M>(h: Html.H<M>, member: Member, options: {
     : h.a.class("app-member", "app-member-link").attr("href", options.href).children(inner)
 }
 
-/** A write-in entry: the text as a quote, and who added it. */
-export const EntryQuote = <M>(h: Html.H<M>, subject: Subject, options: { readonly compact?: boolean } = {}) =>
+/** The members a write-in is linked to, as small avatars and names. */
+export const LinkedPeople = <M>(h: Html.H<M>, people: ReadonlyArray<Member>) =>
+  people.length === 0
+    ? null
+    : h.span.class("app-linked").children(
+      people.map((p) =>
+        h.span.key(p.id).class("app-linked-person").children(
+          Avatar(h, { id: p.id, name: memberName(p), image: p.avatar_url }, 16),
+          memberName(p)
+        )
+      )
+    )
+
+/** A write-in entry: the text as a quote, the members it's about, and who added it. */
+export const EntryQuote = <M>(h: Html.H<M>, subject: Subject, options: { readonly compact?: boolean; readonly people?: boolean } = {}) =>
   h.span.class("app-quote").attr("data-compact", options.compact === true ? "" : undefined).children(
     h.span.class("app-quote-text").children(subject.entry?.text ?? subject.id),
+    options.people !== false && LinkedPeople(h, subject.entry?.members ?? []),
     subject.entry?.created_by !== null && subject.entry?.created_by !== undefined &&
       h.span.class("app-quote-by").children(
         "added by ",
@@ -123,7 +137,8 @@ export const SubjectView = <M>(h: Html.H<M>, subject: Subject, options: {
   readonly size?: AvatarSize
   readonly sub?: string | undefined
   readonly compact?: boolean
+  readonly people?: boolean
 } = {}) =>
   subject.member !== null
     ? MemberLine(h, subject.member, { size: options.size ?? 28, sub: options.sub })
-    : EntryQuote(h, subject, { compact: options.compact ?? false })
+    : EntryQuote(h, subject, { compact: options.compact ?? false, people: options.people ?? true })

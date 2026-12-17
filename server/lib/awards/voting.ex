@@ -28,21 +28,33 @@ defmodule Awards.Voting do
   @doc "Counters exposed to rules: nominations (award and season), ballots cast and logins."
   def counts(season_id, award_id) do
     award_noms =
-      from(n in Nomination, where: n.award_id == ^award_id and n.source == "member", group_by: n.nominee_id,
-        select: {n.nominee_id, count(n.id)})
+      from(n in Nomination,
+        where: n.award_id == ^award_id and n.source == "member",
+        group_by: n.nominee_id,
+        select: {n.nominee_id, count(n.id)}
+      )
       |> Repo.all()
       |> Map.new()
 
     season_noms =
-      from(n in Nomination, join: a in Award, on: a.id == n.award_id,
-        where: a.season_id == ^season_id and n.source == "member", group_by: n.nominee_id,
-        select: {n.nominee_id, count(n.id)})
+      from(n in Nomination,
+        join: a in Award,
+        on: a.id == n.award_id,
+        where: a.season_id == ^season_id and n.source == "member",
+        group_by: n.nominee_id,
+        select: {n.nominee_id, count(n.id)}
+      )
       |> Repo.all()
       |> Map.new()
 
     ballots =
-      from(b in Ballot, join: a in Award, on: a.id == b.award_id, where: a.season_id == ^season_id,
-        group_by: b.voter_id, select: {b.voter_id, count(b.id)})
+      from(b in Ballot,
+        join: a in Award,
+        on: a.id == b.award_id,
+        where: a.season_id == ^season_id,
+        group_by: b.voter_id,
+        select: {b.voter_id, count(b.id)}
+      )
       |> Repo.all()
       |> Map.new()
 
@@ -78,7 +90,13 @@ defmodule Awards.Voting do
 
     entries =
       entry_ids
-      |> Enum.flat_map(fn id -> case Entry.parse_id(id), do: ({:ok, n} -> [n]; _ -> []) end)
+      |> Enum.flat_map(fn id ->
+        case Entry.parse_id(id),
+          do: (
+            {:ok, n} -> [n]
+            _ -> []
+          )
+      end)
       |> then(&from(e in Entry, where: e.id in ^&1 and e.award_id == ^award_id))
       |> Repo.all()
       |> Map.new(&{Entry.nominee_id(&1), &1})
@@ -94,7 +112,13 @@ defmodule Awards.Voting do
 
   @doc "What a user may do on an award, with reasons when they can't."
   def status(nil, _scope),
-    do: %{can_vote: false, can_nominate: false, can_add_entry: false, reasons: ["Log in to vote."], weight: 0.0}
+    do: %{
+      can_vote: false,
+      can_nominate: false,
+      can_add_entry: false,
+      reasons: ["Log in to vote."],
+      weight: 0.0
+    }
 
   def status(user_id, %Scope{} = s) do
     member = Members.get(user_id)
@@ -121,7 +145,10 @@ defmodule Awards.Voting do
 
     allowed = base == [] and rule_reasons == []
     voting = s.season.status == "voting"
-    nominating = s.season.status == "nominating" and s.award.nominee_source == "nominations" and s.award.method != "text"
+
+    nominating =
+      s.season.status == "nominating" and s.award.nominee_source == "nominations" and
+        s.award.method != "text"
 
     phase =
       cond do
@@ -134,7 +161,8 @@ defmodule Awards.Voting do
     %{
       can_vote: allowed and voting,
       can_nominate: allowed and nominating,
-      can_add_entry: allowed and voting and s.award.nominee_source == "open" and Award.entries?(s.award),
+      can_add_entry:
+        allowed and voting and s.award.nominee_source == "open" and Award.entries?(s.award),
       reasons: base ++ rule_reasons ++ phase,
       weight: if(allowed, do: Rules.weight(s.rules, env), else: 0.0)
     }
@@ -144,15 +172,28 @@ defmodule Awards.Voting do
   def nominee_check(nil, _voter_id, _scope, _action), do: {:error, "That nominee doesn't exist."}
 
   def nominee_check(%Member{} = nominee, voter_id, %Scope{} = s, action) do
-    self_allowed = if action == :vote, do: s.award.allow_self_vote, else: s.award.allow_self_nomination
+    self_allowed =
+      if action == :vote, do: s.award.allow_self_vote, else: s.award.allow_self_nomination
 
     cond do
-      not Award.members?(s.award) -> {:error, "This award is for write-ins, not members."}
-      not nominee.in_guild -> {:error, "#{Member.display_name(nominee)} isn't in the server."}
-      nominee.is_bot -> {:error, "Bots can't be nominated."}
+      not Award.members?(s.award) ->
+        {:error, "This award is for write-ins, not members."}
+
+      not nominee.in_guild ->
+        {:error, "#{Member.display_name(nominee)} isn't in the server."}
+
+      nominee.is_bot ->
+        {:error, "Bots can't be nominated."}
+
       nominee.id == voter_id and not self_allowed ->
-        {:error, if(action == :vote, do: "You can't vote for yourself.", else: "You can't nominate yourself.")}
-      true -> run_nominee_rules(nominee, voter_id, s)
+        {:error,
+         if(action == :vote,
+           do: "You can't vote for yourself.",
+           else: "You can't nominate yourself."
+         )}
+
+      true ->
+        run_nominee_rules(nominee, voter_id, s)
     end
   end
 
@@ -183,14 +224,17 @@ defmodule Awards.Voting do
 
     ballot_entries =
       if s.award.nominee_source in ["open", "any_member"] and Award.entries?(s.award) do
-        from(e in Entry, where: e.award_id == ^s.award.id and not e.hidden) |> Repo.all() |> Enum.map(&Entry.nominee_id/1)
+        from(e in Entry, where: e.award_id == ^s.award.id and not e.hidden)
+        |> Repo.all()
+        |> Enum.map(&Entry.nominee_id/1)
       else
         []
       end
 
     ballot_members =
       if s.award.nominee_source in ["open", "any_member"] and Award.members?(s.award) do
-        from(m in Member, where: m.in_guild and not m.is_bot, select: m.id, limit: 1000) |> Repo.all()
+        from(m in Member, where: m.in_guild and not m.is_bot, select: m.id, limit: 1000)
+        |> Repo.all()
       else
         []
       end
@@ -223,10 +267,17 @@ defmodule Awards.Voting do
         eligible: eligible == :ok and on_ballot,
         ineligible_reason:
           cond do
-            not on_ballot and s.award.nominee_source == "nominations" -> "Needs #{s.award.min_nominations} nominations."
-            not on_ballot -> "Not on the ballot."
-            eligible == :ok -> nil
-            true -> elem(eligible, 1)
+            not on_ballot and s.award.nominee_source == "nominations" ->
+              "Needs #{s.award.min_nominations} nominations."
+
+            not on_ballot ->
+              "Not on the ballot."
+
+            eligible == :ok ->
+              nil
+
+            true ->
+              elem(eligible, 1)
           end,
         reasons:
           member_noms
@@ -248,46 +299,159 @@ defmodule Awards.Voting do
   def my_ballot(_award_id, nil), do: nil
   def my_ballot(award_id, user_id), do: Repo.get_by(Ballot, award_id: award_id, voter_id: user_id)
 
-  @doc "Finds or creates the write-in entry whose text matches (ignoring case, accents and punctuation)."
-  def entry_for_text(%Award{} = award, text, user_id) do
+  @max_linked 10
+
+  @doc """
+  Finds or creates the write-in entry whose text matches (ignoring case, accents and punctuation).
+  `member_ids` links the entry to the members it's about, like the two people in a relationship.
+  A write-in linked to exactly the same members as an existing one is the same entry, whatever
+  its wording, and linking more members to an existing entry adds them.
+  """
+  def entry_for_text(%Award{} = award, text, user_id, member_ids \\ []) do
     text = text |> to_string() |> String.trim() |> String.replace(~r/\s+/u, " ")
     normalized = Entry.normalize(text)
 
-    cond do
-      not Award.entries?(award) -> {:error, :invalid, "This award doesn't take write-ins."}
-      normalized == "" -> {:error, :invalid, "Write something."}
-      String.length(text) > award.text_max_length -> {:error, :invalid, "Keep it under #{award.text_max_length} characters."}
-      true ->
-        Repo.insert(%Entry{award_id: award.id, text: text, normalized: normalized, created_by: user_id},
-          on_conflict: :nothing,
-          conflict_target: [:award_id, :normalized]
-        )
+    with {:ok, member_ids} <- linkable_members(member_ids) do
+      cond do
+        not Award.entries?(award) ->
+          {:error, :invalid, "This award doesn't take write-ins."}
 
-        entry = Repo.get_by!(Entry, award_id: award.id, normalized: normalized)
-        if entry.hidden, do: {:error, :ineligible, "That entry was removed."}, else: {:ok, entry}
+        normalized == "" ->
+          {:error, :invalid, "Write something."}
+
+        String.length(text) > award.text_max_length ->
+          {:error, :invalid, "Keep it under #{award.text_max_length} characters."}
+
+        true ->
+          find_or_create_entry(award, text, normalized, user_id, member_ids)
+      end
     end
   end
+
+  defp find_or_create_entry(award, text, normalized, user_id, member_ids) do
+    same_people =
+      member_ids != [] &&
+        Repo.one(
+          from e in Entry,
+            where: e.award_id == ^award.id and e.member_ids == ^member_ids,
+            limit: 1
+        )
+
+    entry =
+      case same_people do
+        %Entry{} = entry ->
+          entry
+
+        _ ->
+          Repo.insert(
+            %Entry{
+              award_id: award.id,
+              text: text,
+              normalized: normalized,
+              created_by: user_id,
+              member_ids: member_ids
+            },
+            on_conflict: :nothing,
+            conflict_target: [:award_id, :normalized]
+          )
+
+          award.id
+          |> then(&Repo.get_by!(Entry, award_id: &1, normalized: normalized))
+          |> link_members(member_ids)
+      end
+
+    if entry.hidden, do: {:error, :ineligible, "That entry was removed."}, else: {:ok, entry}
+  end
+
+  defp link_members(entry, []), do: entry
+
+  defp link_members(%Entry{} = entry, member_ids) do
+    merged = Enum.sort(Enum.uniq(entry.member_ids ++ member_ids))
+
+    if merged == entry.member_ids,
+      do: entry,
+      else:
+        entry
+        |> Ecto.Changeset.change(member_ids: Enum.take(merged, @max_linked))
+        |> Repo.update!()
+  end
+
+  @doc "Replaces the members an entry is linked to."
+  def set_entry_members(id, member_ids, actor) do
+    with %Entry{} = entry <- Repo.get(Entry, id) || {:error, :not_found},
+         {:ok, member_ids} <- linkable_members(member_ids) do
+      entry = entry |> Ecto.Changeset.change(member_ids: member_ids) |> Repo.update!()
+
+      Analytics.track_server("entry_members_set", actor, %{
+        award_id: entry.award_id,
+        entry_id: entry.id,
+        members: length(member_ids)
+      })
+
+      {:ok, entry}
+    end
+  end
+
+  defp linkable_members(nil), do: {:ok, []}
+
+  defp linkable_members(ids) when is_list(ids) do
+    ids =
+      ids
+      |> Enum.map(&to_string/1)
+      |> Enum.map(&String.trim/1)
+      |> Enum.reject(&(&1 == ""))
+      |> Enum.uniq()
+      |> Enum.sort()
+
+    found = Members.by_ids(ids)
+
+    cond do
+      length(ids) > @max_linked ->
+        {:error, :invalid, "Link at most #{@max_linked} people."}
+
+      Enum.any?(ids, &(not Map.has_key?(found, &1))) ->
+        {:error, :invalid, "Someone you linked isn't in the server."}
+
+      true ->
+        {:ok, ids}
+    end
+  end
+
+  defp linkable_members(_), do: {:error, :invalid, "member_ids must be a list."}
 
   def nominate(user_id, %Award{} = award, params) do
     s = scope(award)
     status = status(user_id, s)
     mine = my_nominations(award.id, user_id)
 
-    with true <- status.can_nominate || {:error, :ineligible, hd(status.reasons ++ ["You can't nominate."])},
+    with true <-
+           status.can_nominate ||
+             {:error, :ineligible, hd(status.reasons ++ ["You can't nominate."])},
          {:ok, nominee} <- nominee_from_params(award, params, user_id),
          nominee_id = nominee_id(nominee),
          true <- nominee_id not in mine || {:error, :invalid, "You already nominated that."},
-         true <- length(mine) < award.nominations_per_voter ||
-                   {:error, :invalid, "You can nominate #{award.nominations_per_voter} for this award."},
+         true <-
+           length(mine) < award.nominations_per_voter ||
+             {:error, :invalid, "You can nominate #{award.nominations_per_voter} for this award."},
          :ok <- tag(nominee_check(nominee, user_id, s, :nominate)) do
-      reason = params["reason"] && params["reason"] |> to_string() |> String.trim() |> String.slice(0, 500)
+      reason =
+        params["reason"] &&
+          params["reason"] |> to_string() |> String.trim() |> String.slice(0, 500)
 
       nomination =
-        Repo.insert!(%Nomination{award_id: award.id, nominee_id: nominee_id, nominator_id: user_id, reason: reason})
+        Repo.insert!(%Nomination{
+          award_id: award.id,
+          nominee_id: nominee_id,
+          nominator_id: user_id,
+          reason: reason
+        })
 
       Analytics.track_server("nomination_created", user_id, %{
-        award_id: award.id, season_id: award.season_id, nominee_id: nominee_id,
-        kind: if(match?(%Entry{}, nominee), do: "entry", else: "member"), has_reason: reason not in [nil, ""]
+        award_id: award.id,
+        season_id: award.season_id,
+        nominee_id: nominee_id,
+        kind: if(match?(%Entry{}, nominee), do: "entry", else: "member"),
+        has_reason: reason not in [nil, ""]
       })
 
       {:ok, nomination}
@@ -296,7 +460,7 @@ defmodule Awards.Voting do
 
   defp nominee_from_params(award, %{"text" => text} = params, user_id)
        when is_binary(text) and not is_map_key(params, "nominee_id"),
-       do: entry_for_text(award, text, user_id)
+       do: entry_for_text(award, text, user_id, params["member_ids"])
 
   defp nominee_from_params(award, %{"nominee_id" => id}, _user_id) when is_binary(id) do
     case resolve_one(id, award.id) do
@@ -305,7 +469,8 @@ defmodule Awards.Voting do
     end
   end
 
-  defp nominee_from_params(_award, _params, _user_id), do: {:error, :invalid, "Send nominee_id or text."}
+  defp nominee_from_params(_award, _params, _user_id),
+    do: {:error, :invalid, "Send nominee_id or text."}
 
   def nominee_id(%Member{id: id}), do: id
   def nominee_id(%Entry{} = e), do: Entry.nominee_id(e)
@@ -318,11 +483,19 @@ defmodule Awards.Voting do
     else
       {n, _} =
         from(n in Nomination,
-          where: n.award_id == ^award.id and n.nominator_id == ^user_id and n.nominee_id == ^nominee_id and n.source == "member"
+          where:
+            n.award_id == ^award.id and n.nominator_id == ^user_id and n.nominee_id == ^nominee_id and
+              n.source == "member"
         )
         |> Repo.delete_all()
 
-      if n > 0, do: Analytics.track_server("nomination_removed", user_id, %{award_id: award.id, nominee_id: nominee_id})
+      if n > 0,
+        do:
+          Analytics.track_server("nomination_removed", user_id, %{
+            award_id: award.id,
+            nominee_id: nominee_id
+          })
+
       :ok
     end
   end
@@ -331,7 +504,8 @@ defmodule Awards.Voting do
     with {:ok, nominee} <- nominee_from_params(award, params, actor) do
       id = nominee_id(nominee)
 
-      Repo.insert(%Nomination{award_id: award.id, nominee_id: id, nominator_id: actor, source: "fixed"},
+      Repo.insert(
+        %Nomination{award_id: award.id, nominee_id: id, nominator_id: actor, source: "fixed"},
         on_conflict: :nothing
       )
 
@@ -340,7 +514,9 @@ defmodule Awards.Voting do
   end
 
   def remove_fixed_nominee(%Award{} = award, nominee_id) do
-    from(n in Nomination, where: n.award_id == ^award.id and n.nominee_id == ^nominee_id and n.source == "fixed")
+    from(n in Nomination,
+      where: n.award_id == ^award.id and n.nominee_id == ^nominee_id and n.source == "fixed"
+    )
     |> Repo.delete_all()
 
     :ok
@@ -353,7 +529,12 @@ defmodule Awards.Voting do
 
       entry ->
         entry |> Ecto.Changeset.change(hidden: true) |> Repo.update!()
-        Analytics.track_server("entry_hidden", actor, %{award_id: entry.award_id, entry_id: entry.id})
+
+        Analytics.track_server("entry_hidden", actor, %{
+          award_id: entry.award_id,
+          entry_id: entry.id
+        })
+
         :ok
     end
   end
@@ -363,7 +544,8 @@ defmodule Awards.Voting do
     s = scope(award)
     status = status(user_id, s)
 
-    with true <- status.can_vote || {:error, :ineligible, hd(status.reasons ++ ["You can't vote."])},
+    with true <-
+           status.can_vote || {:error, :ineligible, hd(status.reasons ++ ["You can't vote."])},
          {:ok, choices} <- normalize(choices, award, user_id),
          :ok <- check_nominees(choices, user_id, s) do
       existing = my_ballot(award.id, user_id)
@@ -373,7 +555,12 @@ defmodule Awards.Voting do
         Repo.transaction(fn ->
           ballot =
             Repo.insert!(
-              %Ballot{award_id: award.id, voter_id: user_id, choices: choices, weight: status.weight},
+              %Ballot{
+                award_id: award.id,
+                voter_id: user_id,
+                choices: choices,
+                weight: status.weight
+              },
               on_conflict: [set: [choices: choices, weight: status.weight, updated_at: now]],
               conflict_target: [:award_id, :voter_id],
               returning: true
@@ -384,7 +571,11 @@ defmodule Awards.Voting do
         end)
 
       Analytics.track_server(if(existing, do: "ballot_changed", else: "ballot_cast"), user_id, %{
-        award_id: award.id, season_id: award.season_id, method: award.method, choices: length(choices), weight: status.weight
+        award_id: award.id,
+        season_id: award.season_id,
+        method: award.method,
+        choices: length(choices),
+        weight: status.weight
       })
 
       {:ok, ballot}
@@ -406,7 +597,11 @@ defmodule Awards.Voting do
           revise(%{ballot | choices: []}, award, "retract", DateTime.utc_now())
         end)
 
-        Analytics.track_server("ballot_retracted", user_id, %{award_id: award.id, season_id: award.season_id})
+        Analytics.track_server("ballot_retracted", user_id, %{
+          award_id: award.id,
+          season_id: award.season_id
+        })
+
         :ok
 
       true ->
@@ -429,16 +624,34 @@ defmodule Awards.Voting do
   defp normalize(choices, %Award{method: "text"} = award, _user_id) do
     texts =
       choices
-      |> Enum.map(&(&1 |> field("text") |> to_string() |> String.trim() |> String.replace(~r/\s+/u, " ")))
+      |> Enum.map(
+        &(&1
+          |> field("text")
+          |> to_string()
+          |> String.trim()
+          |> String.replace(~r/\s+/u, " "))
+      )
       |> Enum.reject(&(&1 == ""))
 
     cond do
-      texts == [] -> {:error, :invalid, "Write an answer."}
-      length(texts) > award.max_choices -> {:error, :invalid, "Up to #{award.max_choices} answers."}
+      texts == [] ->
+        {:error, :invalid, "Write an answer."}
+
+      length(texts) > award.max_choices ->
+        {:error, :invalid, "Up to #{award.max_choices} answers."}
+
       Enum.any?(texts, &(String.length(&1) > award.text_max_length)) ->
         {:error, :invalid, "Keep answers under #{award.text_max_length} characters."}
-      length(Enum.uniq_by(texts, &Entry.normalize/1)) != length(texts) -> {:error, :invalid, "Each answer once."}
-      true -> {:ok, Enum.map(texts, &%{"nominee_id" => nil, "rank" => nil, "score" => nil, "tier" => nil, "text" => &1})}
+
+      length(Enum.uniq_by(texts, &Entry.normalize/1)) != length(texts) ->
+        {:error, :invalid, "Each answer once."}
+
+      true ->
+        {:ok,
+         Enum.map(
+           texts,
+           &%{"nominee_id" => nil, "rank" => nil, "score" => nil, "tier" => nil, "text" => &1}
+         )}
     end
   end
 
@@ -447,10 +660,17 @@ defmodule Awards.Voting do
       ids = Enum.map(parsed, & &1["nominee_id"])
 
       cond do
-        parsed == [] -> {:error, :invalid, "Pick someone."}
-        Enum.any?(ids, &(&1 in [nil, ""])) -> {:error, :invalid, "Every choice needs a nominee_id."}
-        length(Enum.uniq(ids)) != length(ids) -> {:error, :invalid, "Pick each one once."}
-        true -> by_method(award.method, parsed, award)
+        parsed == [] ->
+          {:error, :invalid, "Pick someone."}
+
+        Enum.any?(ids, &(&1 in [nil, ""])) ->
+          {:error, :invalid, "Every choice needs a nominee_id."}
+
+        length(Enum.uniq(ids)) != length(ids) ->
+          {:error, :invalid, "Pick each one once."}
+
+        true ->
+          by_method(award.method, parsed, award)
       end
     end
   end
@@ -459,7 +679,13 @@ defmodule Awards.Voting do
     Enum.reduce_while(choices, {:ok, []}, fn c, {:ok, acc} ->
       id = field(c, "nominee_id")
       text = field(c, "text")
-      base = %{"rank" => field(c, "rank"), "score" => field(c, "score"), "tier" => field(c, "tier"), "text" => nil}
+
+      base = %{
+        "rank" => field(c, "rank"),
+        "score" => field(c, "score"),
+        "tier" => field(c, "tier"),
+        "text" => nil
+      }
 
       cond do
         is_binary(id) and id != "" ->
@@ -467,8 +693,11 @@ defmodule Awards.Voting do
 
         is_binary(text) and award.nominee_source == "open" ->
           case entry_for_text(award, text, user_id) do
-            {:ok, entry} -> {:cont, {:ok, [Map.put(base, "nominee_id", Entry.nominee_id(entry)) | acc]}}
-            error -> {:halt, error}
+            {:ok, entry} ->
+              {:cont, {:ok, [Map.put(base, "nominee_id", Entry.nominee_id(entry)) | acc]}}
+
+            error ->
+              {:halt, error}
           end
 
         is_binary(text) ->
@@ -503,7 +732,9 @@ defmodule Awards.Voting do
       ranked =
         list
         |> Enum.with_index()
-        |> Enum.sort_by(fn {c, i} -> {if(is_integer(c["rank"]), do: c["rank"], else: 1000 + i), i} end)
+        |> Enum.sort_by(fn {c, i} ->
+          {if(is_integer(c["rank"]), do: c["rank"], else: 1000 + i), i}
+        end)
         |> Enum.with_index(1)
         |> Enum.map(fn {{c, _}, rank} -> c |> clear([]) |> Map.put("rank", rank) end)
 
@@ -514,9 +745,12 @@ defmodule Awards.Voting do
   end
 
   defp by_method("score", list, award) do
-    if Enum.all?(list, &(is_integer(&1["score"]) and &1["score"] >= 1 and &1["score"] <= award.score_max)),
-      do: {:ok, Enum.map(list, &clear(&1, ["score"]))},
-      else: {:error, :invalid, "Scores go from 1 to #{award.score_max}."}
+    if Enum.all?(
+         list,
+         &(is_integer(&1["score"]) and &1["score"] >= 1 and &1["score"] <= award.score_max)
+       ),
+       do: {:ok, Enum.map(list, &clear(&1, ["score"]))},
+       else: {:error, :invalid, "Scores go from 1 to #{award.score_max}."}
   end
 
   defp by_method("tier", list, award) do
@@ -551,10 +785,14 @@ defmodule Awards.Voting do
     end
   end
 
-  def on_ballot_ids(%Award{nominee_source: source}) when source in ["any_member", "open"], do: :any
+  def on_ballot_ids(%Award{nominee_source: source}) when source in ["any_member", "open"],
+    do: :any
 
   def on_ballot_ids(%Award{nominee_source: "fixed"} = award) do
-    from(n in Nomination, where: n.award_id == ^award.id and n.source == "fixed", select: n.nominee_id)
+    from(n in Nomination,
+      where: n.award_id == ^award.id and n.source == "fixed",
+      select: n.nominee_id
+    )
     |> Repo.all()
     |> MapSet.new()
   end
@@ -583,6 +821,8 @@ defmodule Awards.Voting do
     Ballot
     |> where(award_id: ^award.id)
     |> Repo.all()
-    |> Enum.map(fn b -> %{b | choices: Enum.reject(b.choices, &MapSet.member?(hidden, &1["nominee_id"]))} end)
+    |> Enum.map(fn b ->
+      %{b | choices: Enum.reject(b.choices, &MapSet.member?(hidden, &1["nominee_id"]))}
+    end)
   end
 end
