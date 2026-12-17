@@ -21,7 +21,6 @@
   font-family: var(--font-mono);
   font-size: var(--text-sm);
   line-height: 1.55;
-  letter-spacing: 0;
   tab-size: 2;
   white-space: pre-wrap;
   overflow-wrap: anywhere;

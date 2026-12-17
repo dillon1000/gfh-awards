@@ -45,7 +45,6 @@ export const HomePage = Html.component({
         const isAdmin = AsyncResult.isSuccess(h.queries.me) && h.queries.me.value.user?.is_admin === true
         return Page(h).children(
           h.div.class("app-home-head").children(
-            h.p.class("app-eyebrow").children("god forsaken heIIhoIe"),
             h.h1.class("ui-page-title").children("The GFH Awards")
           ),
           current === null

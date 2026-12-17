@@ -53,7 +53,7 @@ defmodule Awards.Analytics do
 
   defp client_time(at, now) when is_binary(at) do
     case DateTime.from_iso8601(at) do
-      {:ok, t, _} -> if abs(DateTime.diff(now, t)) < 86_400, do: t, else: now
+      {:ok, t, _} -> if abs(DateTime.diff(now, t)) < 86_400, do: Awards.Members.Sync.usec(t), else: now
       _ -> now
     end
   end

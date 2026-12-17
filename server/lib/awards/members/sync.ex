@@ -180,11 +180,13 @@ defmodule Awards.Members.Sync do
     end
   end
 
+  def usec(%DateTime{microsecond: {us, _}} = dt), do: %{dt | microsecond: {us, 6}}
+
   defp parse_time(nil), do: nil
 
   defp parse_time(s) do
     case DateTime.from_iso8601(s) do
-      {:ok, dt, _} -> dt
+      {:ok, dt, _} -> usec(dt)
       _ -> nil
     end
   end
