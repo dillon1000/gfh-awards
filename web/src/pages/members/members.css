@@ -1,0 +1,25 @@
+.app-toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.app-toolbar-grow { flex: 1; min-width: 220px; }
+.app-member-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; transition: opacity var(--base); }
+.app-member-grid[aria-busy="true"] { opacity: 0.6; }
+.app-member-card {
+  display: flex; align-items: flex-start; gap: 12px; padding: 14px; border-radius: var(--radius-lg); background: var(--bg);
+  color: inherit; text-decoration: none; min-width: 0; transition: background-color var(--fast);
+}
+a.app-member-card:hover { background: var(--raised); }
+.app-member-card-text { display: grid; gap: 4px; min-width: 0; }
+.app-bot-tag { margin-left: 6px; font-size: 10px; font-weight: 600; padding: 1px 5px; border-radius: 4px; background: var(--blue); color: #fff; vertical-align: 2px; }
+.app-role-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.app-role {
+  display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 7px; border-radius: 99px; font-size: 11px; font-weight: 500;
+  color: var(--text-dim); background: color-mix(in srgb, var(--role) 14%, transparent);
+}
+.app-role-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--role); }
+.app-more { display: flex; align-items: center; justify-content: center; gap: 14px; padding-top: 8px; }
+.app-profile-head { display: flex; align-items: center; gap: 18px; padding-top: 4px; }
+.app-profile-text { display: grid; gap: 6px; min-width: 0; }
+.app-trophies { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; }
+.app-trophy { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: var(--radius-md); color: var(--yellow); text-decoration: none; }
+.app-trophy:hover { background: var(--raised); }
+.app-trophy-text { display: grid; flex: 1; min-width: 0; color: var(--text); }
+.app-trophy-text strong { font-weight: 500; }

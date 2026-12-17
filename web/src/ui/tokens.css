@@ -1,0 +1,98 @@
+/*
+ * Frame UI's tokens.stylex.ts as custom properties.
+ * Neutral graphite chrome, so the content does the talking. One iris accent marks selection and
+ * primary actions; green, yellow and red stay reserved for status.
+ */
+:root {
+  --frame: #09090a;
+  --bg: #0e0f10;
+  --surface: #151617;
+  --raised: #1d1e20;
+  --hover: #262729;
+  --overlay: #2b2c2f;
+  --line: rgba(255, 255, 255, 0.06);
+  --line-strong: rgba(255, 255, 255, 0.12);
+  --scrim: rgba(0, 0, 0, 0.55);
+  --text: #ededee;
+  --text-dim: #a1a3a8;
+  --text-faint: #6c6e74;
+
+  --accent: #7a6bff;
+  --accent-hover: #8d80ff;
+  --accent-soft: rgba(122, 107, 255, 0.16);
+  --accent-text: #b4abff;
+  --on-accent: #ffffff;
+
+  --green: #3ecf6a;
+  --green-soft: rgba(62, 207, 106, 0.14);
+  --yellow: #e2c03a;
+  --yellow-soft: rgba(226, 192, 58, 0.14);
+  --red: #f05a52;
+  --red-soft: rgba(240, 90, 82, 0.12);
+  --red-line: rgba(240, 90, 82, 0.45);
+  --red-text: #ff8a83;
+  --red-solid: #d23f37;
+  --red-solid-hover: #dc4a42;
+
+  --cyan: #2fd0d6;
+  --magenta: #d45ad4;
+  --blue: #5b7bff;
+
+  --syntax-keyword: #b4abff;
+  --syntax-string: #8fd9a8;
+  --syntax-number: #e8c66a;
+  --syntax-property: #7fc4f5;
+  --syntax-function: #f2a97e;
+  --syntax-comment: #6c6e74;
+  --syntax-punctuation: #a1a3a8;
+  --syntax-invalid: #ff8a83;
+
+  --font-sans: "Inter Display", "Inter", -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Open Runde", "Inter Display", -apple-system, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-md: 15px;
+  --text-lg: 18px;
+  --text-xl: 26px;
+
+  --space-xxs: 2px;
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-lg: 16px;
+  --space-xl: 20px;
+  --space-xxl: 28px;
+
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 20px;
+  --radius-full: 999px;
+
+  --shadow-ring: 0 0 0 1px rgba(255, 255, 255, 0.07);
+  --shadow-pop: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 12px 32px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --shadow-modal: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 24px 64px rgba(0, 0, 0, 0.55);
+  --shadow-tip: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 6px 16px rgba(0, 0, 0, 0.45);
+  --shadow-inset: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+
+  --layer-sticky: 10;
+  --layer-overlay: 50;
+  --layer-popover: 60;
+  --layer-tooltip: 70;
+  --layer-toast: 80;
+
+  --layout-top: 56px;
+  --layout-side: 248px;
+  --layout-gutter: 8px;
+  --layout-page: 1080px;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  --fast: 120ms;
+  --base: 160ms;
+  --slow: 240ms;
+}

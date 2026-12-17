@@ -88,7 +88,7 @@ defmodule AwardsWeb.Serial do
 
   def me(status, ballot, my_noms) do
     status
-    |> Map.take([:can_vote, :can_nominate, :reasons, :weight])
+    |> Map.take([:can_vote, :can_nominate, :can_add_entry, :reasons, :weight])
     |> Map.merge(%{ballot: ballot(ballot), my_nominations: my_noms})
   end
 

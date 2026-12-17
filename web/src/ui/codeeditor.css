@@ -1,0 +1,59 @@
+.ui-code-editor { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.ui-code {
+  position: relative;
+  display: grid;
+  border-radius: var(--radius-md);
+  background-color: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--line);
+  transition: box-shadow var(--fast);
+  max-height: 320px;
+  overflow: auto;
+}
+.ui-code:hover { box-shadow: inset 0 0 0 1px var(--line-strong); }
+.ui-code:focus-within { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.ui-code[data-invalid] { box-shadow: inset 0 0 0 1.5px var(--red-line); }
+.ui-code-highlight, .ui-code-input {
+  grid-area: 1 / 1;
+  margin: 0;
+  min-height: 96px;
+  padding: 8px 10px;
+  border: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  letter-spacing: 0;
+  tab-size: 2;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.ui-code-highlight { color: var(--text); pointer-events: none; }
+.ui-code-input {
+  resize: none;
+  overflow: hidden;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--text);
+  outline: none;
+}
+.ui-code-input::selection { background-color: var(--accent-soft); color: transparent; }
+.ui-code-input::placeholder { color: var(--text-faint); }
+.ui-code [data-token="keyword"] { color: var(--syntax-keyword); }
+.ui-code [data-token="string"] { color: var(--syntax-string); }
+.ui-code [data-token="number"], .ui-code [data-token="literal"] { color: var(--syntax-number); }
+.ui-code [data-token="property"] { color: var(--syntax-property); }
+.ui-code [data-token="variable"] { color: var(--text); }
+.ui-code [data-token="function"] { color: var(--syntax-function); }
+.ui-code [data-token="comment"] { color: var(--syntax-comment); font-style: italic; }
+.ui-code [data-token="punctuation"], .ui-code [data-token="operator"] { color: var(--syntax-punctuation); }
+.ui-code [data-token="invalid"] { color: var(--syntax-invalid); }
+.ui-code-error {
+  text-decoration: wavy underline var(--red);
+  text-decoration-skip-ink: none;
+  text-underline-offset: 3px;
+  background-color: var(--red-soft);
+  border-radius: 2px;
+}
+.ui-code-error-end { display: inline-block; width: 0.6em; height: 1.1em; vertical-align: text-bottom; border-bottom: 2px wavy var(--red); }
+.ui-code-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; padding-inline: 2px; font-size: var(--text-xs); color: var(--text-faint); }
+.ui-code-bar-error { color: var(--red-text); }

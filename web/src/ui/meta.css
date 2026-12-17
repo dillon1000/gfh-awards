@@ -1,0 +1,4 @@
+.ui-meta { display: flex; align-items: center; gap: 7px; min-width: 0; overflow: hidden; }
+.ui-meta-item { flex-shrink: 0; white-space: nowrap; }
+.ui-meta-first { min-width: 0; flex-shrink: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ui-meta-dot { flex-shrink: 0; width: 3px; height: 3px; border-radius: 50%; background-color: var(--text-faint); }

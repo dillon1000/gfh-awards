@@ -39,7 +39,7 @@ Award:
   "nominations_per_voter": 3,
   "allow_self_vote": false, "allow_self_nomination": false,
   "stats": { "nominees": 8, "ballots": 30, "nominations": 25 },
-  "me": { "can_vote": true, "can_nominate": true, "reasons": ["You need 30 days in the server."], "weight": 1.0,
+  "me": { "can_vote": true, "can_nominate": true, "can_add_entry": false, "reasons": ["You need 30 days in the server."], "weight": 1.0,
           "ballot": Ballot | null, "my_nominations": ["123"] } }   // "me" only when logged in
 
 Nominee ids: a member's Discord id ("123") or a write-in entry "entry:42".

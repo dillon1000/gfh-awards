@@ -1,0 +1,26 @@
+.ui-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding-inline: 7px;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.ui-badge[data-mono] { font-family: var(--font-mono); font-weight: 400; }
+.ui-badge[data-tone="neutral"] { background-color: var(--raised); color: var(--text-dim); }
+.ui-badge[data-tone="accent"] { background-color: var(--accent-soft); color: var(--accent-text); }
+.ui-badge[data-tone="green"] { background-color: var(--green-soft); color: var(--green); }
+.ui-badge[data-tone="yellow"] { background-color: var(--yellow-soft); color: var(--yellow); }
+.ui-badge[data-tone="red"] { background-color: var(--red-soft); color: var(--red-text); }
+.ui-status { display: inline-flex; align-items: center; gap: 7px; font-size: var(--text-sm); color: var(--text-dim); white-space: nowrap; }
+.ui-status-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.ui-status-dot[data-tone="neutral"] { background-color: var(--text-faint); }
+.ui-status-dot[data-tone="accent"] { background-color: var(--accent); }
+.ui-status-dot[data-tone="green"] { background-color: var(--green); }
+.ui-status-dot[data-tone="yellow"] { background-color: var(--yellow); }
+.ui-status-dot[data-tone="red"] { background-color: var(--red); }
+.ui-status[data-pulse] .ui-status-dot { animation: ui-status-pulse 1.8s ease-in-out infinite; }
+@keyframes ui-status-pulse { 0%, 100% { box-shadow: 0 0 0 0 currentColor; } 50% { box-shadow: 0 0 0 3px transparent; } }

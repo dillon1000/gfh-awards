@@ -1,0 +1,54 @@
+.app-timeline { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; list-style: none; margin: 0; padding: 0; }
+.app-timeline-step {
+  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; row-gap: 2px; align-items: center;
+  padding: 12px 14px; border-radius: var(--radius-lg); background: var(--bg);
+}
+.app-timeline-dot { grid-row: span 2; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--line-strong); color: var(--frame); }
+.app-timeline-step[data-done] .app-timeline-dot { background: var(--text-faint); box-shadow: none; }
+.app-timeline-step[data-current] { box-shadow: inset 0 0 0 1px var(--accent); background: var(--accent-soft); }
+.app-timeline-step[data-current] .app-timeline-dot { box-shadow: inset 0 0 0 5px var(--accent); }
+.app-timeline-label { font-weight: 600; font-size: var(--text-sm); }
+.app-timeline-date { font-size: var(--text-xs); color: var(--text-faint); }
+@media (max-width: 640px) { .app-timeline { grid-template-columns: minmax(0, 1fr); } }
+
+.app-award-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.app-award-card {
+  display: grid; align-content: start; gap: 8px; padding: 16px; border-radius: var(--radius-lg); background: var(--bg);
+  color: inherit; text-decoration: none; box-shadow: inset 0 0 0 1px transparent;
+  transition: background-color var(--fast), box-shadow var(--fast), transform var(--base) var(--ease-out);
+}
+.app-award-card:hover { background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); }
+.app-award-card:active { transform: scale(0.99); }
+.app-award-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.app-award-card-emoji { font-size: 26px; line-height: 1; }
+.app-award-card-title { font-size: var(--text-md); font-weight: 600; }
+.app-award-card-meta { font-size: var(--text-xs); color: var(--text-faint); }
+.app-season-lower { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: start; }
+.app-results-link {
+  display: flex; align-items: center; gap: 12px; padding: 16px 18px; border-radius: var(--radius-lg);
+  background: var(--yellow-soft); color: var(--yellow); text-decoration: none;
+}
+.app-results-link > span { flex: 1; color: var(--text-dim); }
+.app-results-link strong { color: var(--text); margin-right: 6px; }
+
+.app-reveal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; align-items: start; }
+.app-reveal-card { display: grid; gap: 14px; padding: 18px; border-radius: var(--radius-xl); background: var(--bg); min-width: 0; }
+.app-reveal-card[data-open] { grid-column: 1 / -1; }
+.app-reveal-card[data-revealed] { box-shadow: inset 0 0 0 1px rgba(226, 192, 58, 0.25); background: linear-gradient(180deg, rgba(226, 192, 58, 0.06), transparent 50%), var(--bg); }
+.app-reveal-head { display: flex; align-items: center; gap: 10px; }
+.app-reveal-button {
+  display: flex; align-items: center; justify-content: center; gap: 8px; height: 96px; border: 0; border-radius: var(--radius-lg);
+  background: repeating-linear-gradient(135deg, var(--surface) 0 10px, var(--raised) 10px 20px); color: var(--text-dim);
+  font-weight: 600; cursor: pointer; transition: color var(--fast), transform var(--base) var(--ease-out);
+}
+.app-reveal-button:hover { color: var(--yellow); }
+.app-reveal-button:active { transform: scale(0.98); }
+.app-reveal-body { display: grid; gap: 12px; animation: app-reveal 420ms var(--ease-out); }
+@keyframes app-reveal { from { opacity: 0; transform: translateY(6px) scale(0.98); } }
+@media (prefers-reduced-motion: reduce) { .app-reveal-body { animation: none; } }
+.app-reveal-winner { display: grid; gap: 10px; }
+.app-reveal-quote { font-size: var(--text-lg); font-style: italic; font-weight: 500; }
+.app-reveal-runners { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); color: var(--text-dim); }
+.app-reveal-runners li { display: flex; gap: 6px; }
+.app-reveal-actions { display: flex; gap: 4px; }
+.app-reveal-details { padding-top: 6px; border-top: 1px solid var(--line); }

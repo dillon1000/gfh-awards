@@ -1,0 +1,20 @@
+.ui-tabs { position: relative; display: flex; gap: 20px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+.ui-tabs::-webkit-scrollbar { display: none; }
+.ui-tab {
+  display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0; border: 0;
+  background-color: transparent; color: var(--text-dim); font-family: inherit; font-size: var(--text-base);
+  font-weight: 500; cursor: pointer; transition: color var(--base); white-space: nowrap; flex-shrink: 0;
+}
+.ui-tab:hover, .ui-tab[data-active] { color: var(--text); }
+.ui-tab-count { font-size: var(--text-xs); color: var(--text-faint); }
+.ui-tab-line {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: var(--active-tab-width);
+  height: 2px;
+  border-radius: 2px;
+  background-color: var(--accent);
+  translate: var(--active-tab-left) 0;
+  transition: translate var(--slow) var(--ease-out), width var(--slow) var(--ease-out);
+}

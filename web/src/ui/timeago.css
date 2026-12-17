@@ -1,0 +1,37 @@
+.ui-timeago { position: relative; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; cursor: default; outline: none; border-radius: 4px; }
+.ui-timeago-icon { flex-shrink: 0; color: var(--text-faint); }
+.ui-timeago-card {
+  position: absolute;
+  z-index: var(--layer-tooltip);
+  left: 50%;
+  bottom: calc(100% + 8px);
+  translate: -50% 0;
+  display: grid;
+  gap: 8px;
+  min-width: 330px;
+  padding: 8px;
+  border-radius: 14px;
+  background-color: var(--overlay);
+  box-shadow: var(--shadow-tip);
+  color: var(--text);
+  font-size: var(--text-base);
+  font-weight: 400;
+  white-space: normal;
+  pointer-events: none;
+  opacity: 0;
+  scale: 0.97;
+  visibility: hidden;
+  transform-origin: bottom center;
+  transition: opacity var(--fast) var(--ease-out), scale var(--fast) var(--ease-out), visibility 0s linear var(--fast);
+}
+.ui-timeago[data-side="bottom"] .ui-timeago-card { bottom: auto; top: calc(100% + 8px); transform-origin: top center; }
+.ui-timeago:hover .ui-timeago-card { opacity: 1; scale: 1; visibility: visible; transition-delay: 450ms; }
+.ui-timeago:focus-visible .ui-timeago-card { opacity: 1; scale: 1; visibility: visible; transition-delay: 0ms; }
+.ui-timeago-age { color: var(--text-dim); margin-bottom: 2px; padding-inline: 6px; padding-top: 4px; }
+.ui-timeago-row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding-right: 6px; }
+.ui-timeago-zone {
+  padding: 2px 6px; border-radius: var(--radius-sm); background-color: rgba(255, 255, 255, 0.08);
+  font-size: 12px; font-weight: 500; color: var(--text-dim); font-variant-numeric: tabular-nums;
+}
+.ui-timeago-time { color: var(--text-dim); font-variant-numeric: tabular-nums; }
+@media (hover: none) { .ui-timeago-card { display: none; } }

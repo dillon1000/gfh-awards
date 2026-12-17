@@ -1,0 +1,71 @@
+/* A strip across the top; pills are stacked inside it so nothing underneath is blocked. */
+.ui-toasts {
+  position: fixed;
+  inset: 16px 0 auto 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  width: 100%;
+  height: 0;
+  background: none;
+  overflow: visible;
+  pointer-events: none;
+}
+.ui-toast {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  box-sizing: border-box;
+  max-width: min(480px, calc(100vw - 32px));
+  min-height: 44px;
+  border-radius: 22px;
+  overflow: hidden;
+  transform-origin: top center;
+  background-color: color-mix(in srgb, var(--raised) 82%, transparent);
+  backdrop-filter: blur(16px) saturate(1.4);
+  box-shadow: 0 0 0 1px var(--line-strong), 0 12px 32px rgba(0, 0, 0, 0.4);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.35;
+  pointer-events: auto;
+  user-select: none;
+  z-index: calc(100 - var(--toast-index));
+  translate: calc(-50% + var(--toast-swipe-movement-x, 0px)) calc(min(var(--toast-index), 2) * 10px);
+  scale: calc(1 - min(var(--toast-index), 2) * 0.03);
+  opacity: calc(1 - min(var(--toast-index), 2) * 0.15);
+  transition: translate 300ms var(--ease-out), scale 300ms var(--ease-out), opacity 300ms var(--ease-out), filter 200ms var(--ease-out);
+}
+.ui-toast[data-limited] { opacity: 0; }
+.ui-toast[data-expanded] {
+  translate: calc(-50% + var(--toast-swipe-movement-x, 0px)) calc(var(--toast-offset-y) + var(--toast-index) * 8px);
+  scale: 1;
+  opacity: 1;
+}
+.ui-toast[data-starting-style] { opacity: 0; translate: -50% -8px; scale: 0.98; }
+.ui-toast[data-ending-style] { opacity: 0; scale: 0.96; filter: blur(6px); }
+.ui-toast[data-swipe-direction="right"][data-ending-style] { translate: calc(-50% + 120%) 0; }
+.ui-toast-content {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 18px 6px 14px;
+  transition: opacity 150ms;
+}
+.ui-toast-content[data-behind]:not([data-expanded]) { opacity: 0; }
+.ui-toast-glyph { display: inline-grid; place-items: center; flex-shrink: 0; width: 20px; height: 20px; animation: ui-toast-glyph 300ms var(--ease-out); }
+@keyframes ui-toast-glyph { from { opacity: 0; transform: scale(0.25); filter: blur(4px); } }
+.ui-toast[data-type="loading"] .ui-toast-glyph { color: var(--accent-text); }
+.ui-toast[data-type="success"] .ui-toast-glyph { color: var(--green); }
+.ui-toast[data-type="error"] .ui-toast-glyph { color: var(--red); }
+.ui-toast[data-type="warning"] .ui-toast-glyph { color: var(--yellow); }
+.ui-toast[data-type="info"] .ui-toast-glyph { color: var(--accent-text); }
+.ui-toast-text { display: grid; min-width: 0; padding-block: 4px; }
+.ui-toast-title { overflow-wrap: anywhere; text-wrap: pretty; font-weight: 400; }
+.ui-toast-description { font-size: var(--text-sm); color: var(--text-dim); }
+.ui-toast-close {
+  margin-left: 4px; margin-right: -10px; display: inline-grid; place-items: center; width: 24px; height: 24px;
+  border: 0; border-radius: 50%; background: transparent; color: var(--text-faint); cursor: pointer;
+}
+.ui-toast-close:hover { color: var(--text); background-color: rgba(255, 255, 255, 0.08); }

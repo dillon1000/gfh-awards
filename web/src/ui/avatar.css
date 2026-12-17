@@ -1,0 +1,53 @@
+.ui-avatar {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 50%;
+  font-family: var(--font-sans);
+  font-weight: 700;
+  color: #0b0b0b;
+  letter-spacing: -0.02em;
+}
+.ui-avatar-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+  outline: 1px solid rgba(255, 255, 255, 0.1);
+  outline-offset: -1px;
+}
+.ui-avatar[data-size="16"] { width: 16px; height: 16px; font-size: 7.5px; }
+.ui-avatar[data-size="20"] { width: 20px; height: 20px; font-size: 9px; }
+.ui-avatar[data-size="24"] { width: 24px; height: 24px; font-size: 10px; }
+.ui-avatar[data-size="28"] { width: 28px; height: 28px; font-size: 11px; }
+.ui-avatar[data-size="40"] { width: 40px; height: 40px; font-size: 15px; }
+.ui-avatar[data-size="64"] { width: 64px; height: 64px; font-size: 22px; }
+.ui-avatar[data-color="cyan"] { background-color: var(--cyan); }
+.ui-avatar[data-color="magenta"] { background-color: var(--magenta); }
+.ui-avatar[data-color="yellow"] { background-color: var(--yellow); }
+.ui-avatar[data-color="blue"] { background-color: var(--blue); color: #ffffff; }
+.ui-avatar[data-color="green"] { background-color: var(--green); }
+.ui-avatar[data-color="red"] { background-color: var(--red); color: #ffffff; }
+
+.ui-avatar-group { display: inline-flex; align-items: center; isolation: isolate; }
+.ui-avatar-face {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  margin-left: calc(var(--overlap) * -1);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--ring);
+  outline: none;
+  transition: margin-left var(--base) var(--ease-out), transform var(--base) var(--ease-out);
+}
+.ui-avatar-group:hover .ui-avatar-face { margin-left: calc(var(--overlap) * -0.55); }
+.ui-avatar-face:hover, .ui-avatar-face:focus-visible { transform: translateY(-2px) scale(1.08); z-index: 1; }
+.ui-avatar-more {
+  display: inline-grid; place-items: center; background-color: var(--hover); color: var(--text-dim);
+  font-family: var(--font-sans); font-weight: 600; font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: reduce) { .ui-avatar-face { transition: none; } }

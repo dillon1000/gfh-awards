@@ -1,0 +1,9 @@
+.app-insights, .app-insights-wrap { display: grid; gap: 16px; min-width: 0; transition: opacity var(--base); }
+.app-insights-wrap[aria-busy="true"] { opacity: 0.6; }
+.app-insights-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+@media (max-width: 860px) { .app-insights-pair { grid-template-columns: minmax(0, 1fr); } }
+.app-pair { display: inline-flex; align-items: center; gap: 4px; }
+.app-pair > span:last-child { margin-left: 6px; }
+.app-meter { display: inline-flex; align-items: center; gap: 10px; width: 100%; font-variant-numeric: tabular-nums; color: var(--text-dim); }
+.app-meter-track { flex: 1; height: 6px; border-radius: 99px; background: var(--raised); overflow: hidden; }
+.app-meter-fill { display: block; height: 100%; border-radius: inherit; background: var(--accent); }

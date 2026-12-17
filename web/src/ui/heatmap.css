@@ -1,0 +1,17 @@
+.ui-heatmap { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; margin: 0; }
+.ui-heatmap-rows { display: grid; grid-auto-rows: 26px; row-gap: 2px; align-items: center; }
+.ui-heatmap-name { font-size: 11px; color: var(--text-faint); }
+.ui-heatmap-plot { position: relative; min-width: 0; }
+.ui-heatmap-grid { display: grid; grid-auto-rows: 26px; gap: 2px; }
+.ui-heatmap-cell { position: relative; border-radius: 3px; min-width: 0; outline: none; }
+.ui-heatmap-cell:hover, .ui-heatmap-cell:focus-visible { box-shadow: inset 0 0 0 1px var(--text); z-index: 2; }
+.ui-heatmap-tip {
+  position: absolute; z-index: 1; left: 50%; bottom: calc(100% + 6px); translate: -50% 0;
+  display: none; justify-items: center; padding: 5px 8px; border-radius: var(--radius-sm);
+  background-color: var(--overlay); box-shadow: var(--shadow-tip); font-size: var(--text-xs);
+  font-weight: 500; white-space: nowrap; pointer-events: none;
+}
+.ui-heatmap-cell:hover .ui-heatmap-tip, .ui-heatmap-cell:focus-visible .ui-heatmap-tip { display: grid; }
+.ui-heatmap-when { font-weight: 400; color: var(--text-dim); }
+.ui-heatmap-columns { display: grid; column-gap: 2px; margin-top: 6px; }
+.ui-heatmap-column { font-size: 11px; color: var(--text-faint); white-space: nowrap; overflow: visible; }

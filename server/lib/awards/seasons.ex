@@ -126,9 +126,29 @@ defmodule Awards.Seasons do
       |> Repo.all()
       |> Map.new()
 
+    open = from(a in Award, where: a.id in ^award_ids and a.nominee_source in ["any_member", "open"]) |> Repo.all()
+
+    open_counts =
+      if open == [] do
+        %{}
+      else
+        members = from(m in Awards.Members.Member, where: m.in_guild and not m.is_bot) |> Repo.aggregate(:count)
+
+        entries =
+          from(e in Awards.Seasons.Entry, where: e.award_id in ^Enum.map(open, & &1.id) and not e.hidden,
+            group_by: e.award_id, select: {e.award_id, count(e.id)})
+          |> Repo.all()
+          |> Map.new()
+
+        Map.new(open, fn a ->
+          {a.id,
+           if(Award.members?(a), do: members, else: 0) + if(Award.entries?(a), do: Map.get(entries, a.id, 0), else: 0)}
+        end)
+      end
+
     Map.new(award_ids, fn id ->
       {n, nominees} = Map.get(noms, id, {0, 0})
-      {id, %{ballots: Map.get(ballots, id, 0), nominations: n, nominees: nominees}}
+      {id, %{ballots: Map.get(ballots, id, 0), nominations: n, nominees: Map.get(open_counts, id, nominees)}}
     end)
   end
 

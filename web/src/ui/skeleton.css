@@ -1,0 +1,24 @@
+@keyframes ui-skeleton-sweep { from { background-position: 150% 0; } to { background-position: -50% 0; } }
+@keyframes ui-skeleton-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+.ui-skeleton {
+  display: block;
+  flex-shrink: 0;
+  background-color: var(--raised);
+  background-image: linear-gradient(90deg, transparent 30%, rgba(255, 255, 255, 0.07) 50%, transparent 70%);
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  animation: ui-skeleton-sweep 1.4s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-skeleton { animation: ui-skeleton-pulse 2s ease-in-out infinite; }
+}
+.ui-skeleton-row { display: flex; align-items: center; gap: 12px; height: 38px; padding-inline: 10px; }
+@keyframes ui-spinner-fade { from { opacity: 1; } to { opacity: 0.15; } }
+.ui-spinner { box-sizing: border-box; display: inline-block; flex-shrink: 0; vertical-align: middle; }
+.ui-spinner-center { position: relative; top: 50%; left: 50%; display: block; width: 100%; height: 100%; }
+.ui-spinner-spoke {
+  position: absolute; top: -3.9%; left: -10%; display: block; height: 8%; width: 24%;
+  border-radius: 999px; background-color: currentColor; opacity: 0.65;
+  animation: ui-spinner-fade 1.2s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) { .ui-spinner-spoke { animation: none; } }

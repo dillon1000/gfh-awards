@@ -1,0 +1,39 @@
+/*
+ * Frame UI's Tooltip, drawn by CSS: a label on hover or keyboard focus. The first waits so
+ * passing the cursor over a toolbar doesn't flash labels.
+ */
+[data-tip] { position: relative; }
+[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: var(--layer-tooltip);
+  left: 50%;
+  bottom: calc(100% + 8px);
+  translate: -50% 0;
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+  background-color: var(--overlay);
+  box-shadow: var(--shadow-tip);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  line-height: 1.45;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  scale: 0.97;
+  transform-origin: bottom center;
+  transition-property: opacity, scale;
+  transition-duration: var(--fast);
+  transition-timing-function: var(--ease-out);
+  transition-delay: 0ms;
+}
+[data-tip-side="bottom"]::after { bottom: auto; top: calc(100% + 8px); transform-origin: top center; }
+[data-tip-side="right"]::after { left: calc(100% + 8px); bottom: 50%; translate: 0 50%; transform-origin: left center; }
+[data-tip-side="left"]::after { left: auto; right: calc(100% + 8px); bottom: 50%; translate: 0 50%; transform-origin: right center; }
+[data-tip]:hover::after { opacity: 1; scale: 1; transition-delay: 450ms; }
+[data-tip]:focus-visible::after { opacity: 1; scale: 1; transition-delay: 0ms; }
+@media (hover: none) { [data-tip]::after { display: none; } }

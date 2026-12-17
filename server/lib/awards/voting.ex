@@ -93,7 +93,8 @@ defmodule Awards.Voting do
   def display(_), do: "That nominee"
 
   @doc "What a user may do on an award, with reasons when they can't."
-  def status(nil, _scope), do: %{can_vote: false, can_nominate: false, reasons: ["Log in to vote."], weight: 0.0}
+  def status(nil, _scope),
+    do: %{can_vote: false, can_nominate: false, can_add_entry: false, reasons: ["Log in to vote."], weight: 0.0}
 
   def status(user_id, %Scope{} = s) do
     member = Members.get(user_id)
@@ -133,6 +134,7 @@ defmodule Awards.Voting do
     %{
       can_vote: allowed and voting,
       can_nominate: allowed and nominating,
+      can_add_entry: allowed and voting and s.award.nominee_source == "open" and Award.entries?(s.award),
       reasons: base ++ rule_reasons ++ phase,
       weight: if(allowed, do: Rules.weight(s.rules, env), else: 0.0)
     }
@@ -186,7 +188,14 @@ defmodule Awards.Voting do
         []
       end
 
-    ids = Enum.map(noms, & &1.nominee_id) ++ ballot_entries
+    ballot_members =
+      if s.award.nominee_source in ["open", "any_member"] and Award.members?(s.award) do
+        from(m in Member, where: m.in_guild and not m.is_bot, select: m.id, limit: 1000) |> Repo.all()
+      else
+        []
+      end
+
+    ids = Enum.map(noms, & &1.nominee_id) ++ ballot_entries ++ ballot_members
     resolved = resolve(ids, s.award.id)
     nominators = Members.by_ids(Enum.map(noms, & &1.nominator_id))
     by_nominee = Enum.group_by(noms, & &1.nominee_id)
