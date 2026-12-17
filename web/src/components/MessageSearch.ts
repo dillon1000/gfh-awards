@@ -10,7 +10,6 @@ import { Field, Input, SearchInput } from "../ui/Field.ts"
 import { count } from "../ui/format.ts"
 import { Icon, type IconName } from "../ui/Icon.ts"
 import { Segmented } from "../ui/Segmented.ts"
-import { Skeleton, Spinner } from "../ui/Skeleton.ts"
 import { Switch } from "../ui/Switch.ts"
 import { ChannelPicker } from "./ChannelPicker.ts"
 import { describeFailure } from "./common.ts"
@@ -303,16 +302,13 @@ export const MessageSearch = Html.component({
         )
       )
 
-    const list = AsyncResult.match(results, {
-      onInitial: () =>
-        h.div.class("app-ms-list").children(
-          [0, 1, 2, 3].map((i) =>
-            h.div.key(String(i)).class("app-ms-skeleton").children(
-              Skeleton(h, { width: 28, height: 28, radius: 9 }),
-              h.div.class("app-stack").children(Skeleton(h, { width: "40%", height: 12 }), Skeleton(h, { width: "85%", height: 12 }))
-            )
-          )
-        ),
+    const searching = h.div.class("app-ms-searching").attrs({ role: "status", "aria-live": "polite" }).children(
+      h.img.class("app-ms-searching-art").attrs({ src: "/images/searching-messages.svg", alt: "", width: "120", height: "120" }),
+      h.span("Searching messages")
+    )
+
+    const list = AsyncResult.isInitial(results) || results.waiting ? searching : AsyncResult.match(results, {
+      onInitial: () => searching,
       onFailure: () =>
         h.div.class("app-ms-note", "app-ms-error").children(
           Icon(h, "warning-circle", { size: 16 }),
@@ -326,8 +322,7 @@ export const MessageSearch = Html.component({
           h.div.class("app-ms-summary").children(
             h.span.class("app-count").children(
               value.total === 0 ? "No messages" : `${count(value.total)} message${value.total === 1 ? "" : "s"}`
-            ),
-            results.waiting && h.span.class("app-ms-loading").children(Spinner(h, { size: 12 }), "Searching")
+            )
           ),
           value.indexing &&
             h.div.class("app-ms-note").children(

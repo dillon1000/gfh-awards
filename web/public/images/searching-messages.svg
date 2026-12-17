@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="512" height="512" role="img" aria-labelledby="thread-title" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <title id="thread-title">Searching through a conversation</title>
+  <style>
+    /* The two messages share a clock. The mirrored one leads by half a loop. */
+    .thread-left { --thread-phase: -2.4s }
+    .thread-move, .thread-solid, .thread-line {
+      animation: thread-focus 4.8s var(--thread-phase, 0s) infinite both;
+    }
+    .thread-solid { animation-name: thread-ink }
+    .thread-line { animation-name: thread-text }
+
+    /* Enlarge the message near the center of the lens. Move it back
+       to the bottom only while it is invisible, between 82% and 88%. */
+    @keyframes thread-focus {
+      0%, 21% { transform: translate(14px, 32px) scale(.92); opacity: 1; animation-timing-function: cubic-bezier(.45,0,.44,.86) }
+      35% { transform: translate(5px, 0) scale(1.18); opacity: 1; animation-timing-function: cubic-bezier(.48,.16,.55,1) }
+      50%, 71% { transform: translate(13px, -25px) scale(.96); opacity: 1; animation-timing-function: cubic-bezier(.35,0,.52,1) }
+      82% { transform: translate(10px, -52px) scale(.65); opacity: 0; animation-timing-function: steps(1, end) }
+      88% { transform: translate(10px, 53px) scale(.65); opacity: 0; animation-timing-function: cubic-bezier(.48,0,.48,1) }
+      100% { transform: translate(14px, 32px) scale(.92); opacity: 1 }
+    }
+    @keyframes thread-ink {
+      0%, 31%, 85%, 100% { opacity: 1 }
+      36%, 84% { opacity: 0 }
+    }
+    @keyframes thread-text {
+      0%, 33%, 85%, 100% { opacity: 0; transform: scale(.72) }
+      39%, 84% { opacity: 1; transform: scale(1) }
+    }
+    /* One short wave marks each new reply before the glass focuses on it. */
+    .thread-dot { animation: thread-lift 2.4s cubic-bezier(.4,0,.5,1) infinite }
+    .thread-dot:nth-child(2) { animation-delay: .11s }
+    .thread-dot:nth-child(3) { animation-delay: .22s }
+    @keyframes thread-lift {
+      0%, 6%, 24%, 100% { transform: translateY(0) }
+      15% { transform: translateY(-3.5px) }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .thread-move, .thread-solid, .thread-line, .thread-dot { animation: none }
+    }
+  </style>
+
+  <defs>
+    <path id="thread-bubble" d="M-19-26h38a21 21 0 0 1 0 42v11L2 16h-21a21 21 0 0 1 0-42Z"/>
+    <!-- Cut the dots out of the solid layer so the pale fill shows through. -->
+    <mask id="thread-dots" maskUnits="userSpaceOnUse" x="-45" y="-32" width="90" height="65">
+      <rect x="-45" y="-32" width="90" height="65" fill="white"/>
+      <g fill="black">
+        <circle class="thread-dot" cx="-17" cy="-5" r="5.5"/>
+        <circle class="thread-dot" cy="-5" r="5.5"/>
+        <circle class="thread-dot" cx="17" cy="-5" r="5.5"/>
+      </g>
+    </mask>
+  </defs>
+
+  <!-- The base transforms and opacity also define the reduced-motion frame. -->
+  <g transform="translate(114 114)" color="var(--search-accent, #4263ed)">
+    <g class="thread-left" transform="scale(-1 1)">
+      <g class="thread-move" transform="translate(13 -25) scale(.96)">
+        <use href="#thread-bubble" stroke="currentColor" stroke-width="9" fill="currentColor" fill-opacity=".12"/>
+        <use class="thread-solid" href="#thread-bubble" mask="url(#thread-dots)" fill="currentColor" opacity="0"/>
+        <path class="thread-line" d="M-16-5h32" stroke="currentColor" stroke-width="9"/>
+      </g>
+    </g>
+    <g class="thread-move" transform="translate(14 32) scale(.92)">
+      <use href="#thread-bubble" stroke="currentColor" stroke-width="9" fill="currentColor" fill-opacity=".12"/>
+      <use class="thread-solid" href="#thread-bubble" mask="url(#thread-dots)" fill="currentColor"/>
+      <path class="thread-line" d="M-16-5h32" stroke="currentColor" stroke-width="9" opacity="0"/>
+    </g>
+  </g>
+  <g stroke="var(--search-ink, #18213b)" stroke-width="12">
+    <circle cx="114" cy="114" r="84"/>
+    <path d="M174 174l53 53"/>
+  </g>
+</svg>
