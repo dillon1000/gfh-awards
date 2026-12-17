@@ -124,7 +124,9 @@ GET  /api/seasons                      → { "seasons": [Season] }   (drafts onl
 GET  /api/seasons/:slug                → { "season": Season, "awards": [Award], "rules": [Rule] }
 GET  /api/awards/:id                   → { "award": Award, "season": Season, "nominees": [Nominee], "rules": [Rule] }
 POST /api/awards/:id/nominations       body { "nominee_id": "123" | "entry:42", "reason": "optional text" }  or  { "text": "write-in entry", "member_ids": ["1", "2"], "reason": "..." } (entry/mixed types; member_ids optional, up to 10)  or  { "message_id": "…", "channel_id": "…", "reason": "..." } (message type) → { "nominee": Nominee }
-DELETE /api/awards/:id/nominations/:nominee_id → 204   (removes MY nomination)
+DELETE /api/awards/:id/nominations/:nominee_id → 204   (removes MY nomination; 422 during voting once anyone has voted for that nominee)
+Nominations are open in both the "nominating" and "voting" phases for awards with nominee_source "nominations", so
+"nominating" is an optional nominations-only lead-in. During voting, a nominee joins the ballot as soon as it has min_nominations.
 PUT  /api/awards/:id/ballot            body { "choices": [{ "nominee_id": "123", "rank": 1, "score": null }] } → { "ballot": Ballot }
 DELETE /api/awards/:id/ballot          → 204
 GET  /api/awards/:id/results           → Results

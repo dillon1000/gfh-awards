@@ -43,7 +43,7 @@ const NominateMessage = UiSchema.TaggedEnum({
 /** Nominating for one award: find a member, or write in an entry, and say why. */
 export const NominatePanel = Html.component({
   name: "NominatePanel",
-  props: Schema.Struct({ award: Award, nominees: Schema.Array(Nominee), viewerId: Schema.NullOr(Schema.String) }),
+  props: Schema.Struct({ award: Award, nominees: Schema.Array(Nominee), viewerId: Schema.NullOr(Schema.String), voting: Schema.optional(Schema.Boolean) }),
   model: Schema.Struct({
     mode: Mode,
     q: Schema.String,
@@ -172,9 +172,13 @@ export const NominatePanel = Html.component({
     return h.section.class("app-nominate").attr("aria-label", "Nominate").children(
       h.div.class("app-ballot-head").children(
         h.div.class("app-ballot-head-text").children(
-          h.h2.class("ui-section").children("Nominate"),
+          h.h2.class("ui-section").children(h.props.voting ? "Nominate more" : "Nominate"),
           h.p.class("app-ballot-help").children(
-            type === "entry" ? "Write in something that deserves this." : type === "message" ? "Find the Discord message that deserves this." : type === "mixed" ? "Nominate a member, or write something in." : "Who deserves this? Add a reason if you like."
+            h.props.voting
+              ? award.min_nominations <= 1
+                ? `Missing ${type === "member" ? "someone" : "something"}? Nominate ${type === "member" ? "them and they join" : "it and it joins"} the ballot for everyone straight away.`
+                : `Missing ${type === "member" ? "someone" : "something"}? Nominate ${type === "member" ? "them" : "it"}. ${type === "member" ? "They join" : "It joins"} the ballot once ${award.min_nominations} people have nominated ${type === "member" ? "them" : "it"}.`
+              : type === "entry" ? "Write in something that deserves this." : type === "message" ? "Find the Discord message that deserves this." : type === "mixed" ? "Nominate a member, or write something in." : "Who deserves this? Add a reason if you like."
           )
         ),
         h.span.class("app-count").children(left > 0 ? `${left} of ${award.nominations_per_voter} left` : "All used")

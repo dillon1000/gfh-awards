@@ -143,12 +143,18 @@ export const AwardPage = Html.component({
 
         const main = (() => {
           if (voting && my?.can_vote === true) {
-            return Ballot(h, {
+            const ballot = Ballot(h, {
               key: `ballot-${award.id}-${my.ballot?.updated_at ?? "none"}`,
               props: { award, nominees, viewerId: user?.id ?? null }
             })
+            return my.can_nominate
+              ? h.div.class("app-stack").children(
+                ballot,
+                NominatePanel(h, { key: `nominate-${award.id}`, props: { award, nominees, viewerId: user?.id ?? null, voting: true } })
+              )
+              : ballot
           }
-          if (nominating && my?.can_nominate === true) {
+          if ((nominating || voting) && my?.can_nominate === true) {
             return h.div.class("app-stack").children(
               NominatePanel(h, { key: `nominate-${award.id}`, props: { award, nominees, viewerId: user?.id ?? null } }),
               h.section.class("app-panel").children(
@@ -180,7 +186,7 @@ export const AwardPage = Html.component({
                 Meta(h, [
                   plural(award.stats.nominees, "nominee"),
                   plural(award.stats.ballots, "vote"),
-                  nominating && plural(award.stats.nominations, "nomination")
+                  (nominating || (voting && award.nominee_source === "nominations")) && plural(award.stats.nominations, "nomination")
                 ])
               ),
               h.h1.class("app-award-title").children(award.title)

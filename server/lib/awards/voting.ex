@@ -151,7 +151,7 @@ defmodule Awards.Voting do
     voting = s.season.status == "voting"
 
     nominating =
-      s.season.status == "nominating" and s.award.nominee_source == "nominations" and
+      s.season.status in ["nominating", "voting"] and s.award.nominee_source == "nominations" and
         s.award.method != "text"
 
     phase =
@@ -553,26 +553,45 @@ defmodule Awards.Voting do
   def unnominate(user_id, %Award{} = award, nominee_id) do
     season = Seasons.get_season(award.season_id)
 
-    if season.status != "nominating" do
-      {:error, :closed, "Nominations are closed."}
-    else
-      {n, _} =
-        from(n in Nomination,
-          where:
-            n.award_id == ^award.id and n.nominator_id == ^user_id and n.nominee_id == ^nominee_id and
-              n.source == "member"
-        )
-        |> Repo.delete_all()
+    cond do
+      season.status not in ["nominating", "voting"] ->
+        {:error, :closed, "Nominations are closed."}
 
-      if n > 0,
-        do:
-          Analytics.track_server("nomination_removed", user_id, %{
-            award_id: award.id,
-            nominee_id: nominee_id
-          })
+      season.status == "voting" and voted_for?(award.id, nominee_id) ->
+        {:error, :invalid, "People have already voted for that one, so your nomination stays."}
 
-      :ok
+      true ->
+        {n, _} =
+          from(n in Nomination,
+            where:
+              n.award_id == ^award.id and n.nominator_id == ^user_id and
+                n.nominee_id == ^nominee_id and
+                n.source == "member"
+          )
+          |> Repo.delete_all()
+
+        if n > 0,
+          do:
+            Analytics.track_server("nomination_removed", user_id, %{
+              award_id: award.id,
+              nominee_id: nominee_id
+            })
+
+        :ok
     end
+  end
+
+  defp voted_for?(award_id, nominee_id) do
+    from(b in Ballot,
+      where:
+        b.award_id == ^award_id and
+          fragment(
+            "EXISTS (SELECT 1 FROM unnest(?) AS c WHERE c->>'nominee_id' = ?)",
+            b.choices,
+            ^nominee_id
+          )
+    )
+    |> Repo.exists?()
   end
 
   def add_fixed_nominee(%Award{} = award, params, actor) do

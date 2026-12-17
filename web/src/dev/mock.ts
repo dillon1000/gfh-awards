@@ -142,7 +142,7 @@ const awardJson = (a: Award) => {
     ...base,
     me: {
       can_vote: season.status === "voting" && check.reasons.length === 0,
-      can_nominate: season.status === "nominating" && check.reasons.length === 0 && a.nominee_source === "nominations",
+      can_nominate: (season.status === "nominating" || season.status === "voting") && check.reasons.length === 0 && a.nominee_source === "nominations",
       reasons,
       weight: check.weight,
       ballot: ballot === null ? null : ballotJson(ballot),
@@ -451,7 +451,7 @@ const handle = async (method: string, path: string, query: URLSearchParams, req:
   if (route("POST", /^\/api\/awards\/(\d+)\/nominations$/)) {
     requireUser()
     const a = findAward(m![1]!)
-    if (seasonOf(a).status !== "nominating") throw new HttpError(409, "closed", "Nominations are closed.")
+    if (seasonOf(a).status !== "nominating" && seasonOf(a).status !== "voting") throw new HttpError(409, "closed", "Nominations are closed.")
     let id = typeof body["nominee_id"] === "string" ? body["nominee_id"] : null
     const linked = Array.isArray(body["member_ids"]) ? body["member_ids"].map(String) : []
     if (id === null && typeof body["message_id"] === "string") {
@@ -475,6 +475,9 @@ const handle = async (method: string, path: string, query: URLSearchParams, req:
     requireUser()
     const a = findAward(m![1]!)
     const id = decodeURIComponent(m![2]!)
+    if (seasonOf(a).status === "voting" && ballots.some((b) => b.award_id === a.id && b.choices.some((c) => c.nominee_id === id))) {
+      throw new HttpError(422, "invalid", "People have already voted for that one, so your nomination stays.")
+    }
     const i = nominations.findIndex((n) => n.award_id === a.id && n.by === me!.id && n.nominee_id === id)
     if (i >= 0) nominations.splice(i, 1)
     return [204, null]

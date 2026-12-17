@@ -18,6 +18,14 @@ import { Select } from "../../ui/Select.ts"
 import { Skeleton } from "../../ui/Skeleton.ts"
 import { toast } from "../../ui/Toast.ts"
 
+const PHASE_HINTS: Record<SeasonStatus, string> = {
+  draft: "Admins only",
+  nominating: "Nominations only",
+  voting: "Voting and nominations",
+  closed: "Nothing changes",
+  published: "Results for all"
+}
+
 const SeasonDraft = Schema.Struct({
   title: Schema.String,
   slug: Schema.String,
@@ -172,7 +180,7 @@ export const SeasonsTab = Html.component({
                       label: "Phase",
                       children: [Select(h, {
                         key: "status",
-                        props: { label: "Phase", value: d.status, options: SeasonStatus.literals.map((s) => ({ value: s, label: statusLabel[s] })) },
+                        props: { label: "Phase", value: d.status, options: SeasonStatus.literals.map((s) => ({ value: s, label: statusLabel[s], hint: PHASE_HINTS[s] })) },
                         onEmit: { Picked: ({ value }) => set({ status: SeasonStatus.literals.find((s) => s === value) ?? d.status }) }
                       })]
                     }),
