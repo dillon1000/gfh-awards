@@ -188,7 +188,8 @@ export const DiscordMessage = Schema.Struct({
   deleted: opt(Schema.Boolean),
   labels: opt(Schema.Array(Schema.String)),
   label_scores: opt(Schema.Record(Schema.String, Schema.Number)),
-  context: opt(Schema.String)
+  context: opt(Schema.String),
+  archived: opt(Schema.Boolean)
 })
 export type DiscordMessage = typeof DiscordMessage.Type
 
@@ -249,7 +250,11 @@ export const MessageFilters = Schema.Struct({
   before: Schema.String,
   sort: Schema.String,
   slop: Schema.String,
-  labels: Schema.Array(Schema.String)
+  labels: Schema.Array(Schema.String),
+  not_author_id: Schema.Array(Schema.String),
+  length: Schema.String,
+  time_of_day: Schema.Array(Schema.String),
+  match: Schema.String
 })
 export type MessageFilters = typeof MessageFilters.Type
 
@@ -273,7 +278,11 @@ export const EMPTY_FILTERS: MessageFilters = {
   before: "",
   sort: "newest",
   slop: "",
-  labels: []
+  labels: [],
+  not_author_id: [],
+  length: "",
+  time_of_day: [],
+  match: ""
 }
 
 export const Entry = Schema.Struct({

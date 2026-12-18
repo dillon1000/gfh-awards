@@ -48,7 +48,8 @@ defmodule Awards.Rerank do
       model: config(:model) || @default_model,
       query: query,
       documents: Enum.map(docs, &elem(&1, 1)),
-      top_n: length(docs)
+      top_n: length(docs),
+      provider: %{data_collection: "deny", sort: "latency"}
     }
 
     ids = docs |> Enum.map(&elem(&1, 0)) |> List.to_tuple()

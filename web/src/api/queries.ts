@@ -302,6 +302,10 @@ const messageQuery = (f: MessageFilters, offset: number) => {
     before: f.before,
     slop: f.slop,
     labels: join(f.labels),
+    not_author_id: join(f.not_author_id),
+    length: f.length,
+    time_of_day: join(f.time_of_day),
+    match: f.match,
     ...sort,
     offset: offset === 0 ? null : offset
   })
@@ -330,6 +334,19 @@ export class RerankMessages extends Query.Service<RerankMessages>()("gfh/RerankM
   static readonly layer = this.toLayer(Effect.gen(function*() {
     const api = yield* Api
     return ({ query, messages }) => api.request("POST", "/api/messages/rerank", MessageRerank, { query, messages })
+  }))
+}
+
+/** The full Discord messages behind archive results, with attachments, stickers and replies. */
+export class EnrichMessages extends Query.Service<EnrichMessages>()("gfh/EnrichMessages", {
+  args: { ids: Schema.Array(Schema.String) },
+  success: MessageSuggestions,
+  error: ApiError,
+  staleTime: "10 minutes"
+}) {
+  static readonly layer = this.toLayer(Effect.gen(function*() {
+    const api = yield* Api
+    return ({ ids }) => api.request("POST", "/api/messages/enrich", MessageSuggestions, { ids })
   }))
 }
 
@@ -379,6 +396,7 @@ export const QueriesLayer = Layer.mergeAll(
   ListUsers.layer,
   SearchMessages.layer,
   RerankMessages.layer,
+  EnrichMessages.layer,
   GetSuggestions.layer,
   ListHiddenEntries.layer,
   ListMessageChannels.layer

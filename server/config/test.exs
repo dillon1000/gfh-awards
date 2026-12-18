@@ -35,3 +35,4 @@ config :awards, Oban, testing: :manual
 config :awards, :discord, http_options: [plug: {Req.Test, Awards.Discord}]
 config :awards, :rerank, http_options: [plug: {Req.Test, Awards.Rerank}]
 config :awards, :embeddings, http_options: [plug: {Req.Test, Awards.Embeddings}]
+config :awards, :expand, http_options: [plug: {Req.Test, Awards.Expand}]

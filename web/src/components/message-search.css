@@ -39,3 +39,15 @@
 .app-suggest { display: grid; gap: 8px; min-width: 0; }
 .app-suggest[hidden] { display: none; }
 .app-suggest-head { display: flex; align-items: center; gap: 6px; font-size: var(--text-sm); font-weight: 600; color: var(--text-dim); }
+.app-suggest-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.app-suggest-row {
+  display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-width: 0;
+  padding: 6px 6px 6px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface);
+}
+.app-suggest-row[data-muted] { opacity: 0.55; }
+.app-suggest-main { display: grid; min-width: 0; line-height: 1.3; }
+.app-suggest-who { display: flex; gap: 6px; min-width: 0; font-size: var(--text-xs); color: var(--text-faint); white-space: nowrap; }
+.app-suggest-who strong { font-weight: 600; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; }
+.app-suggest-who span { overflow: hidden; text-overflow: ellipsis; }
+.app-suggest-text { font-size: var(--text-sm); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 560px) { .app-suggest-grid { grid-template-columns: minmax(0, 1fr); } }

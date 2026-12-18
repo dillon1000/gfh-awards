@@ -27,6 +27,11 @@ defmodule AwardsWeb.MessageController do
     end
   end
 
+  @doc "The full Discord messages behind a page of archive results the member can read."
+  def enrich(conn, params) do
+    json(conn, %{messages: Archive.enrich(conn.assigns.user.id, params["ids"] || [])})
+  end
+
   @doc "Reorders a page of search results by how well each message answers the query."
   def rerank(conn, params) do
     user_id = conn.assigns.user.id
@@ -46,7 +51,8 @@ defmodule AwardsWeb.MessageController do
   def channels(conn, _params) do
     json(conn, %{
       channels: Messages.readable_channels(conn.assigns.user.id),
-      archive: Archive.available?(),
+      archive: Archive.searchable?(),
+      meaning: Archive.available?(),
       labels: Archive.labels()
     })
   end

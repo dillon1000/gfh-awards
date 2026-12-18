@@ -1,4 +1,4 @@
-import { ListMessageChannels, RerankMessages, SearchMessages } from "#api/queries"
+import { EnrichMessages, ListMessageChannels, RerankMessages, SearchMessages } from "#api/queries"
 import { DiscordMessage, EMPTY_FILTERS, Member, MessageFilters, type MessageSearchResult } from "#domain/Api"
 import { Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
@@ -14,42 +14,24 @@ import { Switch } from "../ui/Switch.ts"
 import { ChannelPicker } from "./ChannelPicker.ts"
 import { apiError, describeFailure } from "./common.ts"
 import { LabelTags, MessageCard } from "./DiscordMessage.ts"
+import { MessageSuggestions } from "./MessageSuggestions.ts"
 import { PeoplePicker } from "./PeoplePicker.ts"
 import { type ArtPhase, SearchArt } from "./SearchArt.ts"
 import "./message-search.css"
 
 const labelName = (l: string) => l.charAt(0).toUpperCase() + l.slice(1)
 
-const TextField = Schema.Literals(["link_hostname", "attachment_extension", "attachment_filename", "embed_provider", "slop", "after", "before"])
+const TextField = Schema.Literals(["link_hostname", "after", "before"])
 type TextField = typeof TextField.Type
-const ChipGroup = Schema.Literals(["has", "embed_type", "author_type", "labels"])
+const ChipGroup = Schema.Literals(["labels", "time_of_day"])
 type ChipGroup = typeof ChipGroup.Type
-const People = Schema.Literals(["from", "mentions", "replied"])
+const People = Schema.Literals(["from", "not_from", "mentions"])
 
-const HAS: ReadonlyArray<{ value: string; label: string; icon: IconName }> = [
-  { value: "image", label: "Image", icon: "image" },
-  { value: "video", label: "Video", icon: "film-strip" },
-  { value: "file", label: "File", icon: "paperclip" },
-  { value: "sound", label: "Sound", icon: "speaker-high" },
-  { value: "link", label: "Link", icon: "link" },
-  { value: "embed", label: "Embed", icon: "code" },
-  { value: "sticker", label: "Sticker", icon: "sticker" },
-  { value: "poll", label: "Poll", icon: "chart-bar" },
-  { value: "snapshot", label: "Forward", icon: "share-fat" }
-]
-
-const EMBEDS: ReadonlyArray<{ value: string; label: string; icon: IconName }> = [
-  { value: "gif", label: "GIF", icon: "image" },
-  { value: "image", label: "Image embed", icon: "image" },
-  { value: "video", label: "Video embed", icon: "play" },
-  { value: "sound", label: "Audio embed", icon: "speaker-high" },
-  { value: "article", label: "Article", icon: "file" }
-]
-
-const AUTHORS: ReadonlyArray<{ value: string; label: string; icon: IconName }> = [
-  { value: "user", label: "People", icon: "user" },
-  { value: "bot", label: "Bots", icon: "robot" },
-  { value: "webhook", label: "Webhooks", icon: "link" }
+const TIMES: ReadonlyArray<{ value: string; label: string; icon: IconName }> = [
+  { value: "morning", label: "Morning", icon: "sun-horizon" },
+  { value: "afternoon", label: "Afternoon", icon: "sun" },
+  { value: "evening", label: "Evening", icon: "moon" },
+  { value: "night", label: "Late night", icon: "moon-stars" }
 ]
 
 const PRESETS: ReadonlyArray<{ days: number; label: string }> = [
@@ -68,13 +50,16 @@ const MessageSearchMessage = UiSchema.TaggedEnum({
   CycledChip: { group: ChipGroup, value: Schema.String, tri: Schema.Boolean },
   EditedText: { field: TextField, value: Schema.String },
   PickedPreset: { days: Schema.Number },
-  PickedPinned: { value: Schema.String },
   PickedEveryone: { value: Schema.String },
+  PickedLength: { value: Schema.String },
+  PickedMatch: { value: Schema.String },
+  PickedLinks: { value: Schema.String },
   ToggledNsfw: { on: Schema.Boolean },
   ClearedFilters: {},
   Paged: { by: Schema.Number },
   Retried: {},
   ClickedPick: { id: Schema.String },
+  PickedSuggestion: { message: DiscordMessage },
   RequestedClose: {},
   ArtSettled: { run: Schema.Number }
 })
@@ -107,16 +92,16 @@ const isoDay = (d: Date) => d.toISOString().slice(0, 10)
 /** How many filters differ from the defaults, for the Filters button. */
 const activeCount = (f: MessageFilters) =>
   [
-    f.author_id.length, f.mentions.length, f.replied_to_user_id.length, f.channel_id.length, f.has.length,
-    f.embed_type.length, f.author_type.length
+    f.author_id.length, f.mentions.length, f.channel_id.length, f.has.length, f.labels.length, f.not_author_id.length, f.time_of_day.length
   ].filter((n) => n > 0).length +
-  [f.link_hostname, f.attachment_extension, f.attachment_filename, f.embed_provider, f.pinned, f.mention_everyone, f.after, f.before, f.slop]
+  [f.link_hostname, f.mention_everyone, f.after, f.before, f.length, f.match]
     .filter((v) => v.trim() !== "").length +
   (f.include_nsfw ? 1 : 0)
 
 /**
- * A sheet that searches the server's messages with every filter Discord's search offers, and hands
- * back the one picked. Only channels the viewer can read are searched.
+ * A sheet that searches the server's message archive and hands back the message picked. Results
+ * are filled in from Discord (attachments, stickers, replies) as they arrive. Only channels the
+ * viewer can read are searched.
  */
 export const MessageSearch = Html.component({
   name: "MessageSearch",
@@ -127,13 +112,14 @@ export const MessageSearch = Html.component({
     marked: Schema.Array(Schema.String),
     markLabel: Schema.String,
     blockedAuthor: Schema.NullOr(Schema.String),
-    blockedLabel: Schema.String
+    blockedLabel: Schema.String,
+    awardId: Schema.optional(Schema.NullOr(Schema.Number))
   }),
   model: Schema.Struct({
     filters: MessageFilters,
     from: Schema.Array(Member),
+    notFrom: Schema.Array(Member),
     mentions: Schema.Array(Member),
-    replied: Schema.Array(Member),
     offset: Schema.Number,
     attempt: Schema.Number,
     showFilters: Schema.Boolean,
@@ -147,7 +133,7 @@ export const MessageSearch = Html.component({
   queries: {
     results: {
       query: SearchMessages,
-      debounce: "350 millis",
+      debounce: "250 millis",
       dropPrevious: true,
       args: ({ props, model }) => (props.open ? { filters: model.filters, offset: model.offset, attempt: model.attempt } : undefined)
     },
@@ -160,6 +146,16 @@ export const MessageSearch = Html.component({
         return wantsRerank(model.filters, results.value) ? { query: model.filters.content.trim(), messages: results.value.messages } : undefined
       }
     },
+    enriched: {
+      query: EnrichMessages,
+      dropPrevious: true,
+      args: ({ props, queries }) => {
+        const results = queries.results
+        if (!props.open || !AsyncResult.isSuccess(results) || results.waiting) return undefined
+        const ids = results.value.messages.filter((m) => m.archived === true).map((m) => m.id)
+        return ids.length > 0 ? { ids } : undefined
+      }
+    },
     channels: { query: ListMessageChannels, args: ({ props }) => (props.open ? {} : undefined) }
   },
   restore: false
@@ -167,8 +163,8 @@ export const MessageSearch = Html.component({
   init: () => ({
     filters: EMPTY_FILTERS,
     from: [],
+    notFrom: [],
     mentions: [],
-    replied: [],
     offset: 0,
     attempt: 0,
     showFilters: false,
@@ -193,9 +189,11 @@ export const MessageSearch = Html.component({
         const ids = members.map((m) => m.id)
         return which === "from"
           ? $.evolve({ from: members, filters: { ...f, author_id: ids }, offset: 0, cause: "search", ...restart })
+          : which === "not_from"
+          ? $.evolve({ notFrom: members, filters: { ...f, not_author_id: ids }, offset: 0, cause: "search", ...restart })
           : which === "mentions"
           ? $.evolve({ mentions: members, filters: { ...f, mentions: ids }, offset: 0, cause: "search", ...restart })
-          : $.evolve({ replied: members, filters: { ...f, replied_to_user_id: ids }, offset: 0, cause: "search", ...restart })
+          : $.model
       },
       ChangedChannels: ({ ids }) => set({ channel_id: ids }),
       CycledChip: ({ group, value, tri }) => {
@@ -209,18 +207,22 @@ export const MessageSearch = Html.component({
       },
       EditedText: ({ field, value }) => set({ [field]: value }),
       PickedPreset: ({ days }) => set({ after: isoDay(new Date(Date.now() - days * 86_400_000)), before: "" }),
-      PickedPinned: ({ value }) => set({ pinned: value }),
       PickedEveryone: ({ value }) => set({ mention_everyone: value }),
+      PickedLength: ({ value }) => set({ length: value }),
+      PickedMatch: ({ value }) => set({ match: value }),
+      PickedLinks: ({ value }) => set({ has: value === "" ? [] : [value] }),
       ToggledNsfw: ({ on }) => set({ include_nsfw: on }),
       ClearedFilters: () =>
-        $.evolve({ filters: { ...EMPTY_FILTERS, content: f.content, sort: f.sort }, from: [], mentions: [], replied: [], offset: 0, cause: "search", ...restart }),
+        $.evolve({ filters: { ...EMPTY_FILTERS, content: f.content, sort: f.sort }, from: [], notFrom: [], mentions: [], offset: 0, cause: "search", ...restart }),
       Paged: ({ by }) => $.evolve({ offset: Math.max(0, Math.min(9975, $.model.offset + by)), cause: "page", ...restart }),
       Retried: () => $.evolve({ attempt: $.model.attempt + 1, cause: "retry", ...restart }),
       ClickedPick: ({ id }) => {
         const results = AsyncResult.isSuccess($.queries.results) ? $.queries.results.value.messages : []
-        const picked = results.find((m) => m.id === id)
+        const full = AsyncResult.isSuccess($.queries.enriched) ? $.queries.enriched.value.messages : []
+        const picked = full.find((m) => m.id === id) ?? results.find((m) => m.id === id)
         return picked === undefined ? $.model : $.emit(MessageSearchEvents.Picked({ message: picked }))
       },
+      PickedSuggestion: ({ message }) => $.emit(MessageSearchEvents.Picked({ message })),
       RequestedClose: () => $.emit(MessageSearchEvents.Closed()),
       ArtSettled: ({ run }) => (run === $.model.run ? $.evolve({ released: true }) : $.model)
     })
@@ -230,11 +232,13 @@ export const MessageSearch = Html.component({
     const results = h.queries.results
     const channelInfo = AsyncResult.isSuccess(h.queries.channels) ? h.queries.channels.value : null
     const channels = channelInfo?.channels ?? []
-    const labelOptions = channelInfo?.archive === true
+    const archive = channelInfo?.archive === true
+    const labelOptions = archive
       ? (channelInfo.labels ?? []).map((l) => ({ value: l, label: labelName(l), icon: "tag" as IconName }))
       : []
     const active = activeCount(f)
     const marked = new Set(h.props.marked)
+    const awardId = h.props.awardId ?? null
 
     const chips = (group: ChipGroup, options: ReadonlyArray<{ value: string; label: string; icon: IconName }>, tri: boolean) =>
       h.div.class("app-ms-chips").attr("role", "group").children(
@@ -258,7 +262,7 @@ export const MessageSearch = Html.component({
         children: [Input(h, { id: `ms-${field}`, value: f[field], placeholder, onInput: (value) => MessageSearchMessage.EditedText({ field, value }) })]
       })
 
-    const people = (which: "from" | "mentions" | "replied", label: string, selected: ReadonlyArray<Member>) =>
+    const people = (which: "from" | "not_from" | "mentions", label: string, selected: ReadonlyArray<Member>) =>
       Field(h, {
         label,
         id: `ms-${which}`,
@@ -271,10 +275,16 @@ export const MessageSearch = Html.component({
         ]
       })
 
+    const segmented = (key: string, label: string, value: string, options: ReadonlyArray<{ value: string; label: string }>, onChange: (value: string) => typeof MessageSearchMessage.Type) =>
+      Field(h, { label, children: [Segmented(h, { key, label, value, full: true, options, onChange })] })
+
+    const links = f.has.includes("link") ? "link" : f.has.includes("-link") ? "-link" : ""
+
     const filters = model.showFilters &&
       h.div.class("app-ms-filters").children(
         h.div.class("app-ms-grid").children(
           people("from", "From", model.from),
+          people("not_from", "Not from", model.notFrom),
           Field(h, {
             label: "In",
             id: "ms-channels",
@@ -286,14 +296,10 @@ export const MessageSearch = Html.component({
               })
             ]
           }),
-          people("mentions", "Mentions", model.mentions),
-          people("replied", "Replying to", model.replied)
+          people("mentions", "Mentions", model.mentions)
         ),
-        Field(h, { label: "Has", hint: "Click once to require it, again to rule it out.", children: [chips("has", HAS, true)] }),
-        Field(h, { label: "Embed type", children: [chips("embed_type", EMBEDS, false)] }),
-        Field(h, { label: "Sent by", children: [chips("author_type", AUTHORS, true)] }),
         labelOptions.length > 0 &&
-          Field(h, { label: "Labels", hint: "From the message archive. Click once to require a label, again to rule it out.", children: [chips("labels", labelOptions, true)] }),
+          Field(h, { label: "Labels", hint: "Click once to require a label, again to rule it out.", children: [chips("labels", labelOptions, true)] }),
         Field(h, {
           label: "When",
           children: [
@@ -315,38 +321,17 @@ export const MessageSearch = Html.component({
             )
           ]
         }),
+        Field(h, { label: "Time of day", hint: "In Central time.", children: [chips("time_of_day", TIMES, false)] }),
         h.div.class("app-ms-grid").children(
-          Field(h, {
-            label: "Pinned",
-            children: [
-              Segmented(h, {
-                key: "ms-pinned",
-                label: "Pinned",
-                value: f.pinned,
-                full: true,
-                options: [{ value: "", label: "Any" }, { value: "true", label: "Pinned" }, { value: "false", label: "Not pinned" }],
-                onChange: (value) => MessageSearchMessage.PickedPinned({ value })
-              })
-            ]
-          }),
-          Field(h, {
-            label: "@everyone or @here",
-            children: [
-              Segmented(h, {
-                key: "ms-everyone",
-                label: "Mentions everyone",
-                value: f.mention_everyone,
-                full: true,
-                options: [{ value: "", label: "Any" }, { value: "true", label: "Pings all" }, { value: "false", label: "Doesn't" }],
-                onChange: (value) => MessageSearchMessage.PickedEveryone({ value })
-              })
-            ]
-          }),
-          text("link_hostname", "Links to", "youtube.com, x.com", "Separate sites with commas."),
-          text("embed_provider", "Embed from", "Tenor, YouTube", "The embed's provider, as Discord names it."),
-          text("attachment_extension", "File type", "png, mp4, pdf"),
-          text("attachment_filename", "File name", "cat.png"),
-          text("slop", "Word gap", "2", "How many other words may sit between your search words, up to 100.")
+          segmented("ms-length", "Length", f.length, [{ value: "", label: "Any" }, { value: "short", label: "Short" }, { value: "long", label: "Long" }], (value) =>
+            MessageSearchMessage.PickedLength({ value })),
+          segmented("ms-match", "Match", f.match, [{ value: "", label: "Meaning" }, { value: "words", label: "Exact words" }], (value) =>
+            MessageSearchMessage.PickedMatch({ value })),
+          segmented("ms-links", "Links", links, [{ value: "", label: "Any" }, { value: "link", label: "Has a link" }, { value: "-link", label: "No links" }], (value) =>
+            MessageSearchMessage.PickedLinks({ value })),
+          segmented("ms-everyone", "@everyone or @here", f.mention_everyone, [{ value: "", label: "Any" }, { value: "true", label: "Pings all" }, { value: "false", label: "Doesn't" }], (value) =>
+            MessageSearchMessage.PickedEveryone({ value })),
+          text("link_hostname", "Links to", "youtube.com, x.com", "Separate sites with commas.")
         ),
         h.div.class("app-ms-foot").children(
           Switch(h, { label: "Include age-restricted channels", showLabel: true, checked: f.include_nsfw, onToggle: (on) => MessageSearchMessage.ToggledNsfw({ on }) }),
@@ -378,7 +363,10 @@ export const MessageSearch = Html.component({
       h.span(phase === "done" ? CAPTIONS[order !== null ? "rerank" : model.cause] : CAPTIONS[phase])
     )
 
-    const ordered = (messages: ReadonlyArray<DiscordMessage>) => {
+    const enriched = AsyncResult.isSuccess(h.queries.enriched) ? h.queries.enriched.value.messages : []
+    const full = new Map(enriched.map((m) => [m.id, m]))
+    const ordered = (list: ReadonlyArray<DiscordMessage>) => {
+      const messages = list.map((m) => full.get(m.id) ?? m)
       if (order === null) return messages
       const rank = new Map(order.map((o, i) => [o.id, i]))
       return [...messages].sort((a, b) => (rank.get(a.id) ?? order.length) - (rank.get(b.id) ?? order.length))
@@ -401,7 +389,7 @@ export const MessageSearch = Html.component({
             h.span.class("app-count").children(
               value.total === 0 ? "No messages" : `${count(value.total)} message${value.total === 1 ? "" : "s"}`
             ),
-            value.source === "archive" && h.span.class("app-ms-ranked").children(Icon(h, "brain", { size: 13 }), "Searched by meaning"),
+            value.source === "archive" && f.sort === "relevance" && f.content.trim() !== "" && f.match !== "words" && h.span.class("app-ms-ranked").children(Icon(h, "brain", { size: 13 }), "Searched by meaning"),
             order !== null && h.span.class("app-ms-ranked").children(Icon(h, "sparkle", { size: 13 }), "Sorted by best match")
           ),
           rerankError !== null &&
@@ -473,6 +461,18 @@ export const MessageSearch = Html.component({
             onChange: (sort) => MessageSearchMessage.PickedSort({ sort })
           }),
           filters,
+          awardId !== null && f.content.trim() === "" && model.offset === 0 && MessageSuggestions(h, {
+            key: `ms-suggestions-${awardId}`,
+            props: {
+              awardId,
+              actionLabel: h.props.actionLabel,
+              marked: h.props.marked,
+              markLabel: h.props.markLabel,
+              blockedAuthor: h.props.blockedAuthor,
+              blockedLabel: h.props.blockedLabel
+            },
+            onEmit: { Picked: ({ message }) => MessageSearchMessage.PickedSuggestion({ message }) }
+          }),
           (loading || phase === "search-blocked" || phase === "search-failed") && art,
           body
         )

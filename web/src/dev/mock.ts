@@ -4,7 +4,7 @@ import {
   addEntry, awards, ballots, byId, DEFAULT_TIERS, entries, iso, ME, members, nextEntryId, nominations, nomineeIds, norm, plain, rand, roles, rules,
   seasons, syncRuns, type Award, type Ballot, type Choice, type Member, type Season
 } from "./data.ts"
-import { ARCHIVE_LABELS, channels as messageChannels, messages, rerankMessages, searchMessages, suggestMessages } from "./messages.ts"
+import { ARCHIVE_LABELS, channels as messageChannels, enrichMessages, messages, rerankMessages, searchMessages, suggestMessages } from "./messages.ts"
 import { evaluate, isTruthy, parse, RuleError, type Value } from "./rules.ts"
 
 /** The entry for a fake Discord message, made the first time someone picks it. */
@@ -565,6 +565,11 @@ const handle = async (method: string, path: string, query: URLSearchParams, req:
     if (/\bratelimit\b/i.test(words)) throw new HttpError(429, "rate_limited", "Discord is busy. Try again in 3 seconds.")
     if (/\bbreakit\b/i.test(words)) throw new HttpError(502, "unavailable", "Discord search failed: :timeout")
     return [200, searchMessages(query)]
+  }
+  if (route("POST", /^\/api\/messages\/enrich$/)) {
+    requireUser()
+    await nap(400 + Math.random() * 600)
+    return [200, { messages: enrichMessages((body as { ids?: Array<string> }).ids ?? []) }]
   }
   if (route("POST", /^\/api\/messages\/rerank$/)) {
     requireUser()

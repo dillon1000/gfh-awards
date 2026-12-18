@@ -117,8 +117,15 @@ messages.forEach((m, i) => {
 })
 const archived = (m: MockMessage) => {
   const scores = labelled.get(m.id) ?? {}
-  return { ...m, labels: Object.keys(scores), label_scores: scores, context: `#${m.channel_name}\n>> ${m.author.display_name}: ${m.content}`, attachments: [], embeds: [] }
+  return { ...m, labels: Object.keys(scores), label_scores: scores, context: `#${m.channel_name}\n>> ${m.author.display_name}: ${m.content}`, attachments: [], embeds: [], archived: true }
 }
+
+/** The mock's Discord fetch for archive results: the full message, attachments and all. */
+export const enrichMessages = (ids: ReadonlyArray<string>) =>
+  ids.flatMap((id) => {
+    const m = messages.find((x) => x.id === id)
+    return m === undefined ? [] : [{ ...archived(m), attachments: m.attachments, embeds: m.embeds, archived: false }]
+  })
 
 /** The mock's archive search: loose word matching ranked by overlap, with label filters. */
 const searchArchive = (q: URLSearchParams, content: string, offset: number) => {
@@ -126,9 +133,28 @@ const searchArchive = (q: URLSearchParams, content: string, offset: number) => {
   const want = list(q, "labels").filter((l) => !l.startsWith("-"))
   const not = list(q, "labels").filter((l) => l.startsWith("-")).map((l) => l.slice(1))
   const authors = list(q, "author_id")
+  const notAuthors = list(q, "not_author_id")
+  const size = q.get("length")
+  const times = list(q, "time_of_day")
+  const inChannels = list(q, "channel_id")
+  const mentioned = list(q, "mentions")
+  const links = list(q, "has")
+  const after = q.get("after")
+  const before = q.get("before")
+  const byDate = q.get("sort_by") !== "relevance"
+  const hourOf = (m: MockMessage) => Number(new Date(m.timestamp).toLocaleString("en-US", { timeZone: "America/Chicago", hour: "numeric", hour12: false })) % 24
+  const timeOf = (h: number) => h >= 5 && h < 12 ? "morning" : h >= 12 && h < 17 ? "afternoon" : h >= 17 && h < 22 ? "evening" : "night"
   const found = messages
     .filter((m) => !m.author.bot)
     .filter((m) => authors.length === 0 || authors.includes(m.author.id))
+    .filter((m) => !notAuthors.includes(m.author.id))
+    .filter((m) => size === "short" ? m.content.length < 60 : size === "long" ? m.content.length >= 200 : true)
+    .filter((m) => times.length === 0 || times.includes(timeOf(hourOf(m))))
+    .filter((m) => inChannels.length === 0 || inChannels.includes(m.channel_id))
+    .filter((m) => mentioned.length === 0 || mentioned.some((id) => m.content.includes(`<@${id}>`)))
+    .filter((m) => !links.includes("link") || /https?:\/\//.test(m.content))
+    .filter((m) => !links.includes("-link") || !/https?:\/\//.test(m.content))
+    .filter((m) => (!after || m.timestamp >= after) && (!before || m.timestamp.slice(0, 10) <= before))
     .map((m) => {
       const labels = Object.keys(labelled.get(m.id) ?? {})
       const text = m.content.toLowerCase()
@@ -136,7 +162,7 @@ const searchArchive = (q: URLSearchParams, content: string, offset: number) => {
       return { m, labels, score: words.length === 0 ? Math.max(0, ...Object.values(labelled.get(m.id) ?? {})) : hits + (text.length % 7) / 10 }
     })
     .filter((x) => (words.length === 0 || x.score >= 1) && (want.length === 0 || want.some((l) => x.labels.includes(l))) && !not.some((l) => x.labels.includes(l)))
-    .sort((a, b) => b.score - a.score)
+    .sort((a, b) => byDate ? (q.get("sort_order") === "asc" ? a.m.timestamp.localeCompare(b.m.timestamp) : b.m.timestamp.localeCompare(a.m.timestamp)) : b.score - a.score)
   return { messages: found.slice(offset, offset + 50).map((x) => archived(x.m)), total: found.length, offset, page_size: 50, indexing: false, retry_after: null, rerank: true, source: "archive" }
 }
 
@@ -144,61 +170,12 @@ const searchArchive = (q: URLSearchParams, content: string, offset: number) => {
 export const suggestMessages = (awardId: number) =>
   messages.filter((m) => !m.author.bot).filter((_, i) => i % 9 === awardId % 9).slice(0, 6).map(archived)
 
-const has = (m: MockMessage, what: string) => {
-  switch (what) {
-    case "image": return m.attachments.some((a) => a.content_type.startsWith("image/"))
-    case "file": return m.attachments.length > 0
-    case "link": return /https?:\/\//.test(m.content)
-    case "embed": return m.embeds.length > 0
-    case "video": return m.embeds.some((e) => e.type === "video")
-    case "sticker": return m.stickers.length > 0
-    case "poll": return m.poll !== null
-    default: return false
-  }
-}
-
 const list = (q: URLSearchParams, key: string) => q.getAll(key).flatMap((v) => v.split(",")).map((v) => v.trim()).filter((v) => v !== "")
 
 /** Filters the fake history the way Discord's search would, for the filters that make sense here. */
 export const searchMessages = (q: URLSearchParams) => {
   const content = (q.get("content") ?? "").toLowerCase().replace(TRIGGERS, "").trim()
-  const authors = list(q, "author_id")
-  const mentioned = list(q, "mentions")
-  const inChannels = list(q, "channel_id")
-  const hasList = list(q, "has")
-  const authorTypes = list(q, "author_type")
-  const exts = list(q, "attachment_extension").map((e) => e.replace(/^\./, "").toLowerCase())
-  const hosts = list(q, "link_hostname").map((h) => h.toLowerCase())
-  const providers = list(q, "embed_provider").map((p) => p.toLowerCase())
-  const pinned = q.get("pinned")
-  const nsfw = q.get("include_nsfw") === "true"
-  const after = q.get("after")
-  const before = q.get("before")
-  const offset = Number(q.get("offset") ?? 0)
-  if (list(q, "labels").length > 0 || (q.get("sort_by") === "relevance" && content !== "")) return searchArchive(q, content, offset)
-  const found = messages.filter((m) => {
-    const ch = channels.find((c) => c.id === m.channel_id)!
-    if (ch.nsfw && !nsfw) return false
-    if (content !== "" && !content.split(/\s+/).every((w) => m.content.toLowerCase().includes(w))) return false
-    if (authors.length > 0 && !authors.includes(m.author.id)) return false
-    if (mentioned.length > 0 && !mentioned.some((id) => id in m.mentions)) return false
-    if (inChannels.length > 0 && !inChannels.includes(m.channel_id)) return false
-    for (const h of hasList) if (h.startsWith("-") ? has(m, h.slice(1)) : !has(m, h)) return false
-    for (const t of authorTypes) {
-      const kind = m.author.bot ? "bot" : "user"
-      if (t.startsWith("-") ? kind === t.slice(1) : kind !== t) return false
-    }
-    if (exts.length > 0 && !m.attachments.some((a) => exts.some((e) => a.filename.toLowerCase().endsWith(`.${e}`)))) return false
-    if (hosts.length > 0 && !hosts.some((h) => m.content.includes(h))) return false
-    if (providers.length > 0 && !m.embeds.some((e) => providers.includes(e.provider.toLowerCase()))) return false
-    if (pinned === "true" && !m.pinned) return false
-    if (pinned === "false" && m.pinned) return false
-    if (after !== null && after !== "" && m.timestamp < after) return false
-    if (before !== null && before !== "" && m.timestamp.slice(0, 10) > before) return false
-    return true
-  })
-  if (q.get("sort_order") === "asc") found.reverse()
-  return { messages: found.slice(offset, offset + 25), total: found.length, offset, page_size: 25, indexing: false, retry_after: null, rerank: true }
+  return searchArchive(q, content, Number(q.get("offset") ?? 0))
 }
 
 /** Words that make the mock search or rerank fail, to see each state of the search illustration. */

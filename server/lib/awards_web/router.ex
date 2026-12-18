@@ -74,6 +74,7 @@ defmodule AwardsWeb.Router do
     get "/messages/search", MessageController, :search
     get "/messages/channels", MessageController, :channels
     post "/messages/rerank", MessageController, :rerank
+    post "/messages/enrich", MessageController, :enrich
     get "/awards/:id/suggestions", AwardController, :suggestions
     get "/members/:id", MemberController, :show
     get "/roles", MemberController, :roles

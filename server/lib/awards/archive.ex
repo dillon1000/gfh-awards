@@ -12,7 +12,7 @@ defmodule Awards.Archive do
 
   import Ecto.Query
 
-  alias Awards.{Embeddings, Messages, Repo, Rerank}
+  alias Awards.{Discord, Embeddings, Expand, Messages, Repo, Rerank}
   alias Awards.Seasons.Award
 
   @page 50
@@ -23,6 +23,10 @@ defmodule Awards.Archive do
   @loaded_ttl_ms 10 * 60 * 1000
   @suggestions_per_award 24
   @shown 6
+  @per_author 2
+  @fetched_for_h 6
+  @judged 80
+  @meta_channels "award|nominat|categories pertaining|statbot|bot-discussion|bot-commands"
 
   @labels ~w(racist antisemitic homophobic transphobic sexist ableist shameful harassment violent cancellable)
 
@@ -40,15 +44,23 @@ defmodule Awards.Archive do
     "cancellable" => ~w(cancel problematic offensive)
   }
 
-  # Filters only Discord's own search understands. With any of these set, search stays on Discord.
-  @discord_only ~w(has embed_type embed_provider link_hostname attachment_filename attachment_extension
-                   pinned mention_everyone slop replied_to_user_id replied_to_message_id mentions_role_id author_type)
+  # Hours of the day, in the server's time zone, for each time-of-day filter.
+  @zone "America/Chicago"
+  @times %{
+    "morning" => Enum.to_list(5..11),
+    "afternoon" => Enum.to_list(12..16),
+    "evening" => Enum.to_list(17..21),
+    "night" => [22, 23, 0, 1, 2, 3, 4]
+  }
 
   def labels, do: @labels
   def page_size, do: @page
 
   @doc "Whether the archive is loaded and queries can be embedded."
   def available?, do: Embeddings.enabled?() and loaded?()
+
+  @doc "Whether the archive can be searched at all, by meaning or not."
+  def searchable?, do: loaded?()
 
   def loaded? do
     key = {__MODULE__, :loaded}
@@ -71,18 +83,8 @@ defmodule Awards.Archive do
     end
   end
 
-  @doc "Whether a search should run on the archive rather than Discord."
-  def handles?(filters) do
-    content = String.trim(filters["content"] || "")
-    labels = list(filters["labels"])
-
-    available?() and
-      Enum.all?(@discord_only, &(list(filters[&1]) == [] and blank?(filters[&1]))) and
-      ((filters["sort_by"] == "relevance" and content != "") or labels != [])
-  end
-
-  defp blank?(v) when is_binary(v), do: String.trim(v) == ""
-  defp blank?(v), do: is_nil(v) or v == false
+  @doc "Whether searches run on the archive. Once it's loaded, all of them do."
+  def handles?(_filters), do: loaded?()
 
   # Search
 
@@ -131,6 +133,32 @@ defmodule Awards.Archive do
 
   @doc false
   def rank(content, scope) do
+    with true <- scope[:match] != "words" and Embeddings.enabled?(),
+         {:ok, ids} <- by_meaning(content, scope) do
+      {:ok, ids}
+    else
+      _ -> by_words(content, scope)
+    end
+  end
+
+  defp by_words(content, scope) do
+    {where, params} = conditions(scope, 2)
+
+    %{rows: rows} =
+      Repo.query!(
+        """
+        SELECT m.id FROM archive_messages m
+        WHERE m.search @@ websearch_to_tsquery('english', $1) AND #{where}
+        ORDER BY ts_rank_cd(m.search, websearch_to_tsquery('english', $1)) DESC, m.sent_at DESC
+        LIMIT #{@pool}
+        """,
+        [content | params]
+      )
+
+    {:ok, List.flatten(rows)}
+  end
+
+  defp by_meaning(content, scope) do
     with {:ok, vector} <- Embeddings.query(content) do
       q = Embeddings.literal(vector)
       {where, params} = conditions(scope, 3)
@@ -188,6 +216,16 @@ defmodule Awards.Archive do
 
   defp listed(scope, filters, offset) do
     {where, params} = conditions(scope, 1)
+    content = String.trim(filters["content"] || "")
+
+    {where, params} =
+      if content == "",
+        do: {where, params},
+        else:
+          {where <>
+             " AND m.search @@ websearch_to_tsquery('english', $#{length(params) + 1})",
+           params ++ [content]}
+
     labels = scope.labels
 
     order =
@@ -237,7 +275,14 @@ defmodule Awards.Archive do
       perms: perms,
       picked: picked,
       authors: list(filters["author_id"]),
+      not_authors: list(filters["not_author_id"]),
       mentions: list(filters["mentions"]),
+      length: filters["length"],
+      hours: list(filters["time_of_day"]) |> Enum.flat_map(&Map.get(@times, &1, [])),
+      links: list(filters["has"]),
+      hosts: list(filters["link_hostname"]),
+      everyone: filters["mention_everyone"],
+      match: filters["match"],
       after: date(filters["after"]),
       before: date(filters["before"]),
       labels: Enum.filter(labels, &(&1 in @labels)),
@@ -253,6 +298,16 @@ defmodule Awards.Archive do
         {"(m.permission_channel_id = ANY($?) OR m.channel_id = ANY($?))",
          [scope.picked, scope.picked]},
       scope.authors != [] && {"m.author_id = ANY($?)", scope.authors},
+      scope[:not_authors] not in [nil, []] && {"NOT (m.author_id = ANY($?))", scope.not_authors},
+      scope[:length] == "short" && {"length(m.text) < $?", 60},
+      scope[:length] == "long" && {"length(m.text) >= $?", 200},
+      scope[:hours] not in [nil, []] &&
+        {"extract(hour FROM m.sent_at AT TIME ZONE '#{@zone}')::int = ANY($?)", scope.hours},
+      "link" in (scope[:links] || []) && {"m.text ~ $?", "https?://"},
+      "-link" in (scope[:links] || []) && {"m.text !~ $?", "https?://"},
+      scope[:hosts] not in [nil, []] && {"m.text ~* $?", hosts(scope.hosts)},
+      scope[:everyone] == "true" && {"m.text ~ $?", "@(everyone|here)"},
+      scope[:everyone] == "false" && {"m.text !~ $?", "@(everyone|here)"},
       scope.mentions != [] &&
         {"m.text LIKE ANY($?)", Enum.flat_map(scope.mentions, &["%<@#{&1}>%", "%<@!#{&1}>%"])},
       scope.after && {"m.sent_at >= $?", scope.after},
@@ -278,6 +333,16 @@ defmodule Awards.Archive do
     {sql |> Enum.reverse() |> Enum.join(" AND "), params}
   end
 
+  # Links to any of these sites or their subdomains.
+  defp hosts(hosts) do
+    sites =
+      hosts
+      |> Enum.map(&(&1 |> String.downcase() |> String.replace(~r{^https?://|/.*$}, "")))
+      |> Enum.map_join("|", &Regex.escape/1)
+
+    "https?://([a-z0-9-]+\\.)*(#{sites})(/|\\s|$)"
+  end
+
   defp page(messages, total, offset, _channels) do
     %{
       messages: messages,
@@ -290,7 +355,7 @@ defmodule Awards.Archive do
     }
   end
 
-  @columns "m.id, m.channel_id, m.permission_channel_id, m.channel_name, m.author_id, m.author_name, m.sent_at, m.text, m.context, m.labels, m.scores"
+  @columns "m.id, m.channel_id, m.permission_channel_id, m.channel_name, m.author_id, m.author_name, m.sent_at, m.text, m.context, m.labels, m.scores, m.discord"
 
   @doc "Archive messages by id, as message snapshots, in the order given."
   def rows([]), do: []
@@ -302,26 +367,46 @@ defmodule Awards.Archive do
     snapshots(rows, ids)
   end
 
+  # Messages fetched from Discord are shown in full (attachments, stickers, replies, emoji);
+  # the rest from the archive's text until they're fetched.
   defp snapshots(rows, ids) do
     raws =
-      Map.new(rows, fn [id, channel_id, _perm, _name, author_id, author_name, sent_at, text | _] =
+      Map.new(rows, fn [
+                         id,
+                         channel_id,
+                         _perm,
+                         _name,
+                         author_id,
+                         author_name,
+                         sent_at,
+                         text | rest
+                       ] =
                          row ->
-        {id,
-         {row,
-          %{
-            "id" => id,
-            "channel_id" => channel_id,
-            "author" => %{"id" => author_id, "username" => author_name},
-            "content" => text,
-            "timestamp" => DateTime.to_iso8601(sent_at),
-            "mentions" => []
-          }}}
+        raw =
+          case List.last(rest) do
+            %{"id" => _} = discord ->
+              discord
+
+            _ ->
+              %{
+                "id" => id,
+                "channel_id" => channel_id,
+                "author" => %{"id" => author_id, "username" => author_name},
+                "content" => text,
+                "timestamp" => DateTime.to_iso8601(sent_at),
+                "mentions" => []
+              }
+          end
+
+        {id, {row, raw}}
       end)
 
     ctx = Messages.context(raws |> Map.values() |> Enum.map(&elem(&1, 1)), Messages.channels())
 
     for id <- ids, {row, raw} = raws[id] || {nil, nil}, row do
-      [_id, channel_id, perm, name, _aid, _aname, _sent, _text, context, labels, scores] = row
+      [_id, channel_id, perm, name, _aid, _aname, _sent, _text, context, labels, scores, discord] =
+        row
+
       snap = Messages.snapshot(raw, ctx)
       {parent_name, channel_name} = names(name)
 
@@ -338,8 +423,66 @@ defmodule Awards.Archive do
           snap
         end
 
-      Map.merge(snap, %{labels: labels, label_scores: label_scores(scores), context: context})
+      Map.merge(snap, %{
+        labels: labels,
+        label_scores: label_scores(scores),
+        context: context,
+        archived: not match?(%{"id" => _}, discord)
+      })
     end
+  end
+
+  @doc """
+  Fetches the full Discord message for archive results the member can read, so they show with
+  their attachments, stickers, replies and emoji. Fetched messages are kept for a few hours.
+  """
+  def enrich(user_id, ids) do
+    ids = ids |> list() |> Enum.uniq() |> Enum.take(@page)
+    readable = Messages.readable_ids(user_id) |> MapSet.to_list()
+
+    if ids == [] or readable == [] do
+      []
+    else
+      %{rows: due} =
+        Repo.query!(
+          """
+          SELECT m.id, m.channel_id FROM archive_messages m
+          WHERE m.id = ANY($1) AND m.permission_channel_id = ANY($2)
+          AND (m.fetched_at IS NULL OR m.fetched_at < now() - interval '#{@fetched_for_h} hours')
+          """,
+          [ids, readable]
+        )
+
+      if due != [] and Discord.config(:bot_token) not in [nil, ""] do
+        due
+        |> Task.async_stream(fn [id, channel_id] -> {id, Discord.message(channel_id, id)} end,
+          max_concurrency: 8,
+          timeout: 6_000,
+          on_timeout: :kill_task
+        )
+        |> Enum.each(fn
+          {:ok, {id, {:ok, %{"id" => _} = raw}}} -> cache(id, raw)
+          {:ok, {id, {:error, {:http, 404, _}}}} -> cache(id, nil)
+          _ -> :ok
+        end)
+      end
+
+      %{rows: visible} =
+        Repo.query!(
+          "SELECT m.id FROM archive_messages m WHERE m.id = ANY($1) AND m.permission_channel_id = ANY($2)",
+          [ids, readable]
+        )
+
+      visible = MapSet.new(List.flatten(visible))
+      ids |> Enum.filter(&MapSet.member?(visible, &1)) |> rows()
+    end
+  end
+
+  defp cache(id, raw) do
+    Repo.query!("UPDATE archive_messages SET discord = $2, fetched_at = now() WHERE id = $1", [
+      id,
+      raw
+    ])
   end
 
   # "#parent › thread" or "#channel"
@@ -393,17 +536,15 @@ defmodule Awards.Archive do
     else
       picks =
         awards
-        |> Enum.map(&{&1, candidates(&1)})
-        |> Enum.flat_map(fn {a, list} ->
-          Enum.map(list, fn {id, score} -> {a.id, id, score} end)
-        end)
-        |> Enum.sort_by(&(-elem(&1, 2)))
-        |> Enum.reduce({MapSet.new(), %{}}, fn {award_id, id, score}, {used, acc} ->
-          taken = Map.get(acc, award_id, [])
+        |> Task.async_stream(&{&1, candidates(&1)}, timeout: 180_000, max_concurrency: 4)
+        |> Enum.flat_map(fn {:ok, {a, list}} -> Enum.map(list, &Map.put(&1, :award, a.id)) end)
+        |> Enum.sort_by(&(-&1.score))
+        |> Enum.reduce({MapSet.new(), %{}}, fn c, {used, acc} ->
+          taken = Map.get(acc, c.award, [])
 
-          if MapSet.member?(used, id) or length(taken) >= @suggestions_per_award,
+          if MapSet.member?(used, c.id) or not varied?(taken, c),
             do: {used, acc},
-            else: {MapSet.put(used, id), Map.put(acc, award_id, taken ++ [{id, score}])}
+            else: {MapSet.put(used, c.id), Map.put(acc, c.award, taken ++ [c])}
         end)
         |> elem(1)
 
@@ -415,11 +556,11 @@ defmodule Awards.Archive do
         )
 
         rows =
-          for {award_id, list} <- picks, {{id, score}, i} <- Enum.with_index(list) do
+          for {award_id, list} <- picks, {c, i} <- Enum.with_index(list) do
             %{
               award_id: award_id,
-              message_id: id,
-              score: score * 1.0,
+              message_id: c.id,
+              score: c.score * 1.0,
               position: i,
               inserted_at: now
             }
@@ -432,6 +573,14 @@ defmodule Awards.Archive do
     end
   end
 
+  # An award's suggestions never take two messages from one conversation, and at most
+  # @per_author from one person.
+  defp varied?(taken, c) do
+    length(taken) < @suggestions_per_award and
+      (is_nil(c.conversation) or not Enum.any?(taken, &(&1.conversation == c.conversation))) and
+      Enum.count(taken, &(&1.author == c.author)) < @per_author
+  end
+
   @doc "The phrase an award's suggestions come from."
   def award_query(%Award{} = a) do
     [a.title, a.description, a.search_description]
@@ -439,53 +588,92 @@ defmodule Awards.Archive do
     |> Enum.join("\n")
   end
 
+  # Each award is searched several ways: its own text, a few short phrases about what winners are
+  # about, and made-up example winners, which sit close to real messages. The lists are fused by
+  # rank, messages strongly labelled the way the award asks are mixed in, and the top is reranked.
   defp candidates(%Award{} = award) do
     phrase = award_query(award)
-    all = Messages.channels()
-    nsfw = for {id, c} <- all, c["nsfw"] == true, do: id
+    skip = for {id, c} <- Messages.channels(), skipped?(c), do: id
 
-    with {:ok, vector} <- Embeddings.query(phrase) do
-      wanted = asked_labels(phrase)
+    expansion =
+      case Expand.award(phrase) do
+        {:ok, e} -> e
+        _ -> %{phrases: [], examples: []}
+      end
+
+    with {:ok, queries} <- Embeddings.many([phrase | expansion.phrases], :query) do
+      examples =
+        case expansion.examples != [] && Embeddings.many(expansion.examples, :document) do
+          {:ok, vectors} -> vectors
+          _ -> []
+        end
+
+      wanted =
+        Enum.uniq(asked_labels(phrase) ++ Enum.flat_map(expansion.phrases, &asked_labels/1))
 
       select = """
-      SELECT m.id, -(m.embedding <#> $1::text::halfvec) AS sim, m.scores, m.text, m.context, m.author_name, m.channel_name
-      FROM archive_messages m WHERE NOT (m.permission_channel_id = ANY($2))
+      SELECT m.id, m.scores, m.text, m.context, m.author_name, m.channel_name, m.author_id, m.conversation_id
+      FROM archive_messages m WHERE NOT (m.permission_channel_id = ANY($1)) AND NOT (m.channel_id = ANY($1))
+      AND m.channel_name !~* '#{@meta_channels}'
       AND length(m.text) >= 15 AND m.text !~ '^\\s*https?://\\S+\\s*$'
       """
 
-      # Awards that name a label also draw from the messages most strongly labelled that way.
-      by_label =
-        if wanted == [],
-          do: "",
-          else:
-            "ORDER BY GREATEST(" <>
-              Enum.map_join(wanted, ", ", &"COALESCE((m.scores->>'score_#{&1}')::float, 0)") <>
-              ") DESC LIMIT 60"
-
-      {:ok, rows} =
+      {:ok, lists} =
         Repo.transaction(fn ->
           Repo.query!("SET LOCAL hnsw.ef_search = 200")
           Repo.query!("SET LOCAL hnsw.iterative_scan = relaxed_order")
-          params = [Embeddings.literal(vector), nsfw]
 
           near =
-            Repo.query!(select <> "ORDER BY m.embedding <#> $1::text::halfvec LIMIT 100", params).rows
+            for {vector, i} <- Enum.with_index(queries ++ examples) do
+              limit = if i == 0, do: 100, else: 60
 
-          labelled = if by_label == "", do: [], else: Repo.query!(select <> by_label, params).rows
-          Enum.uniq_by(near ++ labelled, &hd/1)
+              Repo.query!(
+                select <> "ORDER BY m.embedding <#> $2::text::halfvec LIMIT #{limit}",
+                [skip, Embeddings.literal(vector)]
+              ).rows
+            end
+
+          labelled =
+            if wanted == [] do
+              []
+            else
+              order =
+                Enum.map_join(wanted, ", ", &"COALESCE((m.scores->>'score_#{&1}')::float, 0)")
+
+              [Repo.query!(select <> "ORDER BY GREATEST(#{order}) DESC LIMIT 60", [skip]).rows]
+            end
+
+          near ++ labelled
         end)
 
+      title = String.downcase(award.title)
+
+      rows =
+        lists
+        |> Enum.concat()
+        |> Enum.reject(fn [_, _, text | _] -> String.contains?(String.downcase(text), title) end)
+        |> Map.new(&{hd(&1), &1})
+
+      lists = Enum.map(lists, fn list -> Enum.filter(list, &Map.has_key?(rows, hd(&1))) end)
+
       fused =
-        rows
-        |> Enum.map(fn [id, sim, scores | _] = row ->
-          {id, sim + boost(scores, wanted) * 15, row}
+        lists
+        |> Enum.flat_map(fn list ->
+          list |> Enum.with_index() |> Enum.map(fn {[id | _], r} -> {id, 1 / (60 + r)} end)
+        end)
+        |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+        |> Enum.map(fn {id, parts} ->
+          [_, scores | _] = rows[id]
+          {id, Enum.sum(parts) * label_weight(scores, wanted)}
         end)
         |> Enum.sort_by(&(-elem(&1, 1)))
 
       docs =
         fused
-        |> Enum.take(50)
-        |> Enum.map(fn {id, _, [_, _, _, text, context, author, channel]} ->
+        |> Enum.take(60)
+        |> Enum.map(fn {id, _} ->
+          [_, _, text, context, author, channel | _] = rows[id]
+
           %{
             "id" => id,
             "content" => text,
@@ -495,19 +683,78 @@ defmodule Awards.Archive do
           }
         end)
 
-      case Rerank.messages(phrase, docs) do
-        {:ok, order} when order != [] ->
-          reranked = Enum.map(order, &{&1.id, (&1.score || 0) + 1.0})
-          seen = MapSet.new(order, & &1.id)
-          reranked ++ for({id, s, _} <- fused, not MapSet.member?(seen, id), do: {id, s})
+      ranked =
+        case Rerank.messages(rerank_query(phrase, expansion.phrases), docs) do
+          {:ok, order} when order != [] ->
+            top =
+              Enum.take(fused, 60) |> Enum.with_index() |> Map.new(fn {{id, _}, i} -> {id, i} end)
 
-        _ ->
-          Enum.map(fused, fn {id, s, _} -> {id, s} end)
-      end
+            seen = MapSet.new(order, & &1.id)
+
+            blended =
+              order
+              |> Enum.with_index()
+              |> Enum.map(fn {%{id: id}, i} ->
+                {id, 1 + 1 / (10 + i) + 1 / (10 + Map.get(top, id, 60))}
+              end)
+              |> Enum.sort_by(&(-elem(&1, 1)))
+
+            blended ++ for {id, s} <- fused, not MapSet.member?(seen, id), do: {id, s}
+
+          _ ->
+            fused
+        end
+
+      ranked
+      |> judged(phrase, rows)
+      |> Enum.map(fn {id, score} ->
+        [_, _, _, _, _, _, author_id, conversation_id] = rows[id]
+        %{id: id, score: score, author: author_id, conversation: conversation_id}
+      end)
     else
       _ -> []
     end
   end
+
+  # An award that asks for a label ("most cancellable") wants messages that really are that.
+  defp label_weight(_scores, []), do: 1.0
+
+  defp label_weight(scores, wanted) when is_map(scores),
+    do: 0.1 + (wanted |> Enum.map(&(scores["score_" <> &1] || 0)) |> Enum.max())
+
+  defp label_weight(_, _), do: 0.1
+
+  # The best candidates are read by a model that scores whether each one deserves the award on its
+  # own, which meaning alone can't tell: a message about a joke isn't a funny message.
+  defp judged(ranked, phrase, rows) do
+    {top, rest} = Enum.split(ranked, @judged)
+
+    messages =
+      Enum.map(top, fn {id, _} ->
+        [_, _, text, context, author | _] = rows[id]
+        %{id: id, text: text, context: context, author: author}
+      end)
+
+    case Expand.judge(phrase, messages) do
+      {:ok, scores} when map_size(scores) > 0 ->
+        top
+        |> Enum.with_index()
+        |> Enum.map(fn {{id, _}, i} -> {id, 2 + (scores[id] || 0) / 10 - i / 10_000} end)
+        |> Enum.sort_by(&(-elem(&1, 1)))
+        |> Kernel.++(rest)
+
+      _ ->
+        ranked
+    end
+  end
+
+  # Age-restricted channels, and channels about the awards or bots, where messages talk about
+  # awards instead of deserving one.
+  defp skipped?(c),
+    do: c["nsfw"] == true or Regex.match?(~r/#{@meta_channels}/i, c["name"] || "")
+
+  defp rerank_query(phrase, []), do: phrase
+  defp rerank_query(phrase, phrases), do: phrase <> "\nFor example: " <> Enum.join(phrases, "; ")
 
   @doc """
   A few suggestions for one member: only from channels they can read, never something already on
@@ -522,7 +769,8 @@ defmodule Awards.Archive do
       %{rows: rows} =
         Repo.query!(
           """
-          SELECT s.message_id FROM award_suggestions s JOIN archive_messages m ON m.id = s.message_id
+          SELECT s.message_id, m.author_id FROM award_suggestions s
+          JOIN archive_messages m ON m.id = s.message_id
           WHERE s.award_id = $1 AND m.permission_channel_id = ANY($2) AND NOT (s.message_id = ANY($3))
           ORDER BY s.position LIMIT #{@shown * 3}
           """,
@@ -530,12 +778,12 @@ defmodule Awards.Archive do
         )
 
       rows
-      |> List.flatten()
       |> Enum.with_index()
-      |> Enum.sort_by(fn {id, _} -> :erlang.phash2({user_id, award.id, id}) end)
+      |> Enum.sort_by(fn {[id, _], _} -> :erlang.phash2({user_id, award.id, id}) end)
+      |> Enum.uniq_by(fn {[_, author], _} -> author end)
       |> Enum.take(@shown)
       |> Enum.sort_by(&elem(&1, 1))
-      |> Enum.map(&elem(&1, 0))
+      |> Enum.map(fn {[id, _], _} -> id end)
       |> rows()
     end
   end

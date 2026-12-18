@@ -11,7 +11,6 @@ import { ToastProvider } from "effect/ui/kit"
 import { MemberLine, SubjectView } from "../../components/common.ts"
 import { MemberSearch } from "../../components/MemberSearch.ts"
 import { MessageSearch } from "../../components/MessageSearch.ts"
-import { MessageSuggestions } from "../../components/MessageSuggestions.ts"
 import { PeoplePicker } from "../../components/PeoplePicker.ts"
 import { Avatar } from "../../ui/Avatar.ts"
 import { Button, IconButton, LinkButton } from "../../ui/Button.ts"
@@ -289,7 +288,8 @@ export const AwardEditor = Html.component({
                   marked: (nominees ?? []).flatMap((n) => n.entry?.message?.id ?? []),
                   markLabel: "Added",
                   blockedAuthor: null,
-                  blockedLabel: ""
+                  blockedLabel: "",
+                  awardId: award.id
                 },
                 onEmit: {
                   Picked: ({ message }) => EditorMessage.PickedMessage({ message }),
@@ -297,18 +297,6 @@ export const AwardEditor = Html.component({
                 }
               })
             ),
-          messages && MessageSuggestions(h, {
-            key: `admin-suggestions-${award.id}`,
-            props: {
-              awardId: award.id,
-              actionLabel: "Add",
-              marked: (nominees ?? []).flatMap((n) => n.entry?.message?.id ?? []),
-              markLabel: "Added",
-              blockedAuthor: null,
-              blockedLabel: ""
-            },
-            onEmit: { Picked: ({ message }) => EditorMessage.PickedMessage({ message }) }
-          }),
           d.nominee_type !== "entry" && !messages &&
             MemberSearch(h, {
               key: "add-member",

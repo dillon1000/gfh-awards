@@ -42,6 +42,9 @@ config :awards,
        :embeddings,
        Keyword.merge(embeddings, api_key: System.get_env("OPENROUTER_API_KEY"))
 
+expand = Application.get_env(:awards, :expand, [])
+config :awards, :expand, Keyword.merge(expand, model: System.get_env("EXPAND_MODEL"))
+
 rerank = Application.get_env(:awards, :rerank, [])
 
 config :awards,
