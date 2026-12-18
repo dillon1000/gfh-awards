@@ -1,13 +1,11 @@
 import { Schema } from "effect"
 import { Html } from "effect/ui/html"
-import loupe from "./search-art/loupe.svg?raw"
 import rerankBlocked from "./search-art/rerank-blocked.svg?raw"
 import rerankFailed from "./search-art/rerank-failed.svg?raw"
 import rerank from "./search-art/rerank.svg?raw"
 import searchBlocked from "./search-art/search-blocked.svg?raw"
 import searchFailed from "./search-art/search-failed.svg?raw"
 import bridge from "./search-art/search-rerank.svg?raw"
-import sweep from "./search-art/sweep.svg?raw"
 import thread from "./search-art/thread.svg?raw"
 
 /**
@@ -19,16 +17,16 @@ export const ArtPhase = Schema.Literals([
 ])
 export type ArtPhase = typeof ArtPhase.Type
 
-type Loop = "thread" | "loupe" | "sweep" | "rerank"
+type Loop = "thread" | "rerank"
 type Ending = "search-blocked" | "search-failed" | "rerank-blocked" | "rerank-failed"
 type Clip = Loop | Ending | "bridge"
 
 const SOURCES: Record<Clip, string> = {
-  thread, loupe, sweep, rerank, bridge,
+  thread, rerank, bridge,
   "search-blocked": searchBlocked, "search-failed": searchFailed, "rerank-blocked": rerankBlocked, "rerank-failed": rerankFailed
 }
 
-const LOOPS: Partial<Record<ArtPhase, Loop>> = { search: "thread", page: "loupe", retry: "sweep", rerank: "rerank" }
+const LOOPS: Partial<Record<ArtPhase, Loop>> = { search: "thread", page: "thread", retry: "thread", rerank: "rerank" }
 const ENDINGS = new Set<string>(["search-blocked", "search-failed", "rerank-blocked", "rerank-failed"])
 
 /* Where search-rerank.svg's 6.4 s timeline lines up with the loops: thread's start pose at 2.4 s, rerank's at
