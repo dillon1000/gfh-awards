@@ -616,21 +616,30 @@ defmodule Awards.Voting do
     :ok
   end
 
-  def hide_entry(id, actor) do
+  def hide_entry(id, actor), do: set_entry_hidden(id, true, actor)
+  def restore_entry(id, actor), do: set_entry_hidden(id, false, actor)
+
+  defp set_entry_hidden(id, hidden, actor) do
     case Repo.get(Entry, id) do
       nil ->
         {:error, :not_found}
 
       entry ->
-        entry |> Ecto.Changeset.change(hidden: true) |> Repo.update!()
+        entry |> Ecto.Changeset.change(hidden: hidden) |> Repo.update!()
 
-        Analytics.track_server("entry_hidden", actor, %{
+        Analytics.track_server(if(hidden, do: "entry_hidden", else: "entry_restored"), actor, %{
           award_id: entry.award_id,
           entry_id: entry.id
         })
 
         :ok
     end
+  end
+
+  @doc "An award's hidden entries, most recently hidden first."
+  def hidden_entries(award_id) do
+    from(e in Entry, where: e.award_id == ^award_id and e.hidden, order_by: [desc: e.updated_at])
+    |> Repo.all()
   end
 
   @doc "Validates and stores a ballot; every change is also kept in ballot_revisions."

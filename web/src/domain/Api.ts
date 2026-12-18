@@ -268,6 +268,8 @@ export const Entry = Schema.Struct({
 })
 export type Entry = typeof Entry.Type
 
+export const HiddenEntries = Schema.Struct({ entries: Schema.Array(Entry) })
+
 
 export const Choice = Schema.Struct({
   nominee_id: opt(Schema.String),

@@ -25,7 +25,8 @@ import {
   SyncTag,
   MessageChannels,
   MessageFilters,
-  MessageSearchResult
+  MessageSearchResult,
+  HiddenEntries
 } from "#domain/Api"
 import { Effect, Layer, Schema } from "effect"
 import { Query } from "effect/ui"
@@ -90,6 +91,20 @@ export class GetAward extends Query.Service<GetAward>()("gfh/GetAward", {
   static readonly layer = this.toLayer(Effect.gen(function*() {
     const api = yield* Api
     return ({ id }) => api.request("GET", `/api/awards/${id}`, AwardDetail)
+  }))
+}
+
+/** An award's hidden write-ins and messages, for admins to restore. */
+export class ListHiddenEntries extends Query.Service<ListHiddenEntries>()("gfh/ListHiddenEntries", {
+  args: { awardId: Schema.Number },
+  success: HiddenEntries,
+  error: ApiError,
+  staleTime: "10 seconds",
+  tags: [AwardsTag]
+}) {
+  static readonly layer = this.toLayer(Effect.gen(function*() {
+    const api = yield* Api
+    return ({ awardId }) => api.request("GET", `/api/admin/awards/${awardId}/hidden_entries`, HiddenEntries)
   }))
 }
 
@@ -332,5 +347,6 @@ export const QueriesLayer = Layer.mergeAll(
   ListDatasets.layer,
   ListUsers.layer,
   SearchMessages.layer,
+  ListHiddenEntries.layer,
   ListMessageChannels.layer
 ).pipe(Layer.provide(Api.layer))

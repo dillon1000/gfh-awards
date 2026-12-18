@@ -178,6 +178,8 @@ POST   /api/admin/seasons/:id/awards/order  body { "ids": [3,1,2] } → 204
 POST   /api/admin/awards/:id/nominees     body { "nominee_id": "123" } or { "text": "entry text", "member_ids": ["1", "2"] } or { "message_id": "…", "channel_id": "…" } (fixed list) → { "nominee": Nominee }
 PUT    /api/admin/entries/:id/members     body { "member_ids": ["1", "2"] } → { "entry": Entry }   (replaces who a write-in is linked to)
 DELETE /api/admin/entries/:id             → 204   (hide an abusive write-in everywhere; its votes stop counting)
+POST   /api/admin/entries/:id/restore     → 204   (undo a hide; its votes count again)
+GET    /api/admin/awards/:id/hidden_entries → { "entries": [Entry] }   (most recently hidden first)
 DELETE /api/admin/awards/:id/nominees/:nominee_id → 204
 GET    /api/admin/rules?season_id=1       → { "rules": [Rule] }
 POST   /api/admin/rules                   body Rule fields → { "rule": Rule }    (422 with details.position on parse error)

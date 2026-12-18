@@ -1,5 +1,5 @@
 import { AdminWrite } from "#api/commands"
-import { GetAward, GetSeason, ListMembers } from "#api/queries"
+import { GetAward, GetSeason, ListHiddenEntries, ListMembers } from "#api/queries"
 import { Award, DEFAULT_TIERS, DiscordMessage, Member, Method, NomineeSource, NomineeType, RankedMode, Tier } from "#domain/Api"
 import { entryIdOf, memberName, methodLabel, nomineeTypeOf, rankedModeOf, subjectName, textMaxOf, tiersOf } from "#domain/awards"
 import { awardHref } from "#routes"
@@ -102,6 +102,7 @@ const EditorMessage = UiSchema.TaggedEnum({
   SubmittedEntry: {},
   ClickedRemoveNominee: { id: Schema.String },
   ClickedHideEntry: { entryId: Schema.Number },
+  ClickedRestoreEntry: { entryId: Schema.Number, name: Schema.String },
   OpenedSearch: {},
   ClosedSearch: {},
   PickedMessage: { message: DiscordMessage },
@@ -128,6 +129,7 @@ export const AwardEditor = Html.component({
   message: EditorMessage,
   queries: {
     detail: { query: GetAward, args: ({ props }) => ({ id: props.award.id }) },
+    hidden: { query: ListHiddenEntries, args: ({ props }) => ({ awardId: props.award.id }) },
     search: {
       query: ListMembers,
       debounce: "200 millis",
@@ -193,7 +195,9 @@ export const AwardEditor = Html.component({
       ClickedRemoveNominee: ({ id: nomineeId }) =>
         $.run(write("DELETE", `/api/admin/awards/${id}/nominees/${encodeURIComponent(nomineeId)}`).pipe(done("Removed from the ballot"))),
       ClickedHideEntry: ({ entryId }) =>
-        $.run(write("DELETE", `/api/admin/entries/${entryId}`).pipe(done("Entry hidden"))),
+        $.run(write("DELETE", `/api/admin/entries/${entryId}`).pipe(done("Entry hidden. Restore it under Hidden entries."))),
+      ClickedRestoreEntry: ({ entryId, name }) =>
+        $.run(write("POST", `/api/admin/entries/${entryId}/restore`).pipe(done(`Restored ${name}`))),
       OpenedSearch: () => $.evolve({ searching: true }),
       ClosedSearch: () => $.evolve({ searching: false }),
       PickedMessage: ({ message }) =>
@@ -368,6 +372,23 @@ export const AwardEditor = Html.component({
       )
       : null
 
+    const hidden = AsyncResult.isSuccess(h.queries.hidden) ? h.queries.hidden.value.entries : []
+    const hiddenBox = hidden.length > 0 &&
+      Box(h, { title: "Hidden entries", description: "Hidden everywhere, and their votes don't count. Restore one to bring it and its votes back." }).children(
+        h.div.class("app-box-pad").children(
+          h.ul.class("app-mine-list").children(
+            hidden.map((entry) => {
+              const subject = { id: `entry:${entry.id}`, kind: "entry" as const, member: null, entry }
+              return h.li.key(String(entry.id)).class("app-mine-row").children(
+                h.span.class("app-entry-admin").children(SubjectView(h, subject, { size: 24, compact: true, people: false })),
+                Button(h, { size: "sm" }).on("click", EditorMessage.ClickedRestoreEntry({ entryId: entry.id, name: subjectName(subject) }))
+                  .children(Icon(h, "arrow-counter-clockwise", { size: 13 }), "Restore")
+              )
+            })
+          )
+        )
+      )
+
     return h.div.class("app-editor").children(
       h.div.class("app-editor-head").children(
         h.span.class("app-award-card-emoji").children(d.emoji || "🏆"),
@@ -495,6 +516,7 @@ export const AwardEditor = Html.component({
         )
       ),
       nomineesBox,
+      hiddenBox,
       h.div.class("app-ballot-bar", "app-editor-bar").children(
         h.div.class("app-ballot-status").children(
           model.error !== null

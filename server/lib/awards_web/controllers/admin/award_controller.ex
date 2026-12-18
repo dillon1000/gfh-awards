@@ -75,14 +75,29 @@ defmodule AwardsWeb.Admin.AwardController do
     end
   end
 
-  def hide_entry(conn, %{"id" => id}) do
+  def hide_entry(conn, %{"id" => id}), do: change_entry(conn, id, &Voting.hide_entry/2)
+  def restore_entry(conn, %{"id" => id}), do: change_entry(conn, id, &Voting.restore_entry/2)
+
+  defp change_entry(conn, id, fun) do
     with {n, ""} <- Integer.parse(id),
-         :ok <- Voting.hide_entry(n, conn.assigns.user.id) do
+         :ok <- fun.(n, conn.assigns.user.id) do
       send_resp(conn, 204, "")
     else
       :error -> {:error, :not_found}
       {_, _} -> {:error, :not_found}
       other -> other
+    end
+  end
+
+  def hidden_entries(conn, %{"id" => id}) do
+    with {n, ""} <- Integer.parse(id) do
+      entries = Voting.hidden_entries(n)
+      ids = entries |> Enum.flat_map(&[&1.created_by | &1.member_ids]) |> Enum.reject(&is_nil/1)
+      members = Awards.Members.by_ids(ids)
+      roles = Awards.Members.roles_by_id()
+      json(conn, %{entries: Enum.map(entries, &Serial.entry(&1, members, roles))})
+    else
+      _ -> {:error, :not_found}
     end
   end
 end

@@ -615,6 +615,17 @@ const handle = async (method: string, path: string, query: URLSearchParams, req:
     e.hidden = true
     return [204, null]
   }
+  if (route("POST", /^\/api\/admin\/entries\/(\d+)\/restore$/)) {
+    const e = entries.find((x) => x.id === Number(m![1])); if (e === undefined) throw notFound()
+    e.hidden = false
+    return [204, null]
+  }
+  if (route("GET", /^\/api\/admin\/awards\/(\d+)\/hidden_entries$/)) {
+    const a = findAward(m![1]!)
+    const ids = new Set([...a.fixed, ...nominations.filter((n) => n.award_id === a.id).map((n) => n.nominee_id),
+      ...ballots.filter((b) => b.award_id === a.id).flatMap((b) => b.choices.map((c) => c.nominee_id ?? ""))])
+    return [200, { entries: entries.filter((e) => e.hidden === true && ids.has(`entry:${e.id}`)).map((e) => entryJson(e.id)) }]
+  }
   if (route("GET", /^\/api\/admin\/rules\/reference$/)) return [200, reference]
   if (route("POST", /^\/api\/admin\/rules\/test$/)) return [200, ruleTest(body)]
   if (route("GET", /^\/api\/admin\/rules$/)) {

@@ -120,6 +120,11 @@ defmodule Awards.VotingTest do
     {:ok, entry_id} = Awards.Seasons.Entry.parse_id(id)
     assert :ok = Voting.hide_entry(entry_id, "1")
     assert Tally.count(a, Voting.ballots(a)).winners == []
+    assert [%{id: ^entry_id}] = Voting.hidden_entries(a.id)
+
+    assert :ok = Voting.restore_entry(entry_id, "1")
+    assert Voting.hidden_entries(a.id) == []
+    assert Tally.count(a, Voting.ballots(a)).winners == [id]
   end
 
   test "a relationship rule keeps couples from nominating or voting for themselves", %{
