@@ -32,9 +32,12 @@ defmodule AwardsWeb.VoteGateTest do
         username: "u#{id}",
         joined_at: now,
         first_seen_at: now,
-        last_synced_at: now
+        last_synced_at: now,
+        role_ids: ["50"]
       })
     end
+
+    Repo.insert!(%Awards.Members.Role{id: "50", name: "Manage Server", permissions: "40"})
 
     {:ok, season} = Seasons.create_season(%{"title" => "S", "status" => "voting"}, "1")
 
@@ -42,6 +45,13 @@ defmodule AwardsWeb.VoteGateTest do
       Seasons.create_award(season, %{"title" => "A", "nominee_source" => "any_member"})
 
     %{conn: Plug.Test.init_test_session(conn, %{user_id: "1"}), award: award}
+  end
+
+  test "a Discord role with Administrator or Manage Server doesn't make an admin", %{conn: conn} do
+    assert %{"user" => %{"is_admin" => false}} = conn |> get("/api/me") |> json_response(200)
+
+    assert %{"error" => %{"code" => "forbidden"}} =
+             conn |> get("/api/admin/users") |> json_response(403)
   end
 
   test "wrapped and the game stay shut until I've voted", %{conn: conn, award: award} do
