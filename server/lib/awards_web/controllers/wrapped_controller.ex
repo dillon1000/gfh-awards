@@ -2,6 +2,7 @@ defmodule AwardsWeb.WrappedController do
   use AwardsWeb, :controller
 
   alias Awards.{Members, Messages, Wrapped}
+  alias Awards.Members.Member
   alias AwardsWeb.Serial
 
   @year 2026
@@ -14,14 +15,7 @@ defmodule AwardsWeb.WrappedController do
     if is_nil(year) do
       json(conn, %{year: nil, years: [], me: nil, server: nil, members: %{}, sources: %{}})
     else
-      all = Messages.channels()
-
-      perms =
-        user_id
-        |> Messages.readable_ids(all)
-        |> MapSet.reject(&(all[&1]["nsfw"] == true))
-        |> MapSet.to_list()
-
+      perms = readable(user_id)
       me = Wrapped.member(user_id, year, perms)
       server = Wrapped.server(year, perms)
       ids = [user_id | member_ids(me) ++ member_ids(server)]
@@ -41,9 +35,39 @@ defmodule AwardsWeb.WrappedController do
     end
   end
 
+  @doc "A title and a one-line roast for my year, written once by a model and kept. Nil without one."
+  def title(conn, _params) do
+    user_id = conn.assigns.user.id
+
+    title =
+      if @year in Wrapped.years() do
+        name =
+          case Members.get(user_id) do
+            %Member{} = m -> Member.display_name(m)
+            _ -> conn.assigns.user.global_name || conn.assigns.user.username
+          end
+
+        Wrapped.Title.fetch(user_id, name, @year, readable(user_id))
+      end
+
+    json(conn, %{title: title})
+  end
+
+  # The channels I can read, leaving out the age-restricted ones.
+  defp readable(user_id) do
+    all = Messages.channels()
+
+    user_id
+    |> Messages.readable_ids(all)
+    |> MapSet.reject(&(all[&1]["nsfw"] == true))
+    |> MapSet.to_list()
+  end
+
   defp member_ids(%{} = data) do
     bot = data[:bot] || %{}
     polls = bot["polls"] || %{}
+    twin = data[:twin] || %{}
+    voices = data[:voices] || %{}
 
     [
       Enum.map(data[:people] || [], & &1.id),
@@ -51,6 +75,12 @@ defmodule AwardsWeb.WrappedController do
       Enum.map(data[:most_cancellable] || [], & &1.id),
       Enum.map(get_in(data, [:reactions, :fans]) || [], & &1.id),
       Enum.map(get_in(data, [:reactions, :favorites]) || [], & &1.id),
+      Enum.map(get_in(data, [:replies, :people]) || [], & &1.id),
+      Enum.map(twin[:around] || [], & &1.id),
+      twin[:id],
+      Enum.map(voices[:people] || [], & &1.id),
+      Enum.map(data[:openers] || [], & &1.id),
+      Enum.map(data[:closers] || [], & &1.id),
       get_in(polls, ["twin", "id"]),
       get_in(polls, ["rival", "id"]),
       get_in(bot, ["voice_buddy", "id"])

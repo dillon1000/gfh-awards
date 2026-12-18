@@ -30,6 +30,7 @@ import {
   MessageSuggestions,
   DiscordMessage,
   HiddenEntries,
+  WrappedTitle,
   Unlock,
   WhoSaidItRound,
   Wrapped
@@ -394,6 +395,19 @@ export class GetWrapped extends Query.Service<GetWrapped>()("gfh/GetWrapped", {
   }))
 }
 
+/** The title written for my year. Slow the first time, while the model writes it; kept after that. */
+export class GetWrappedTitle extends Query.Service<GetWrappedTitle>()("gfh/GetWrappedTitle", {
+  args: {},
+  success: WrappedTitle,
+  error: ApiError,
+  staleTime: "1 hour"
+}) {
+  static readonly layer = this.toLayer(Effect.gen(function*() {
+    const api = yield* Api
+    return () => api.request("GET", "/api/wrapped/title", WrappedTitle)
+  }))
+}
+
 /** Suggested messages for a message award, from channels I can read. */
 export class GetSuggestions extends Query.Service<GetSuggestions>()("gfh/GetSuggestions", {
   args: { awardId: Schema.Number },
@@ -442,6 +456,7 @@ export const QueriesLayer = Layer.mergeAll(
   RerankMessages.layer,
   EnrichMessages.layer,
   GetWrapped.layer,
+  GetWrappedTitle.layer,
   GetUnlock.layer,
   GetWhoSaidIt.layer,
   GetSuggestions.layer,

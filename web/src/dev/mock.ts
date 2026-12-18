@@ -6,6 +6,7 @@ import {
 } from "./data.ts"
 import { ARCHIVE_LABELS, channels as messageChannels, enrichMessages, messages, rerankMessages, searchMessages, suggestMessages } from "./messages.ts"
 import { evaluate, isTruthy, parse, RuleError, type Value } from "./rules.ts"
+import { wrappedMock, wrappedTitleMock } from "./wrapped.ts"
 
 /** The entry for a fake Discord message, made the first time someone picks it. */
 const messageEntry = (messageId: string) => {
@@ -606,45 +607,12 @@ const handle = async (method: string, path: string, query: URLSearchParams, req:
   if (route("GET", /^\/api\/wrapped$/)) {
     requireUser()
     await nap(500)
-    const people = members.filter((x) => x.id !== ME.id).slice(0, 8)
-    const msgs = enrichMessages(messages.slice(0, 12).map((x) => x.id))
-    const grid = Array.from({ length: 7 }, (_, d) => Array.from({ length: 24 }, (_, h) => Math.round((h >= 20 || h < 2 ? 60 : h > 9 ? 25 : 4) * (1 + ((d * 7 + h) % 5) / 4))))
-    const sources = { reactions: { from: "2026-03-28T20:38:08Z", to: "2026-10-23T17:44:29Z" }, voice: { from: "2026-03-28T23:55:36Z", to: "2026-10-23T02:48:31Z" }, polls: { from: "2026-03-25T05:39:56Z", to: "2026-10-21T11:55:42Z" } }
-    const labels = { shameful: 910, cancellable: 644, harassment: 388, racist: 140, violent: 151, homophobic: 120 }
-    return [200, {
-      year: 2026,
-      years: [2026],
-      members: Object.fromEntries([ME, ...people].map((x) => [x.id, x])),
-      sources,
-      me: {
-        year: 2026, messages: 18240, words: 96110, active_days: 301, rank: 3, authors: 48, share: 0.11,
-        first: msgs[0], busiest_day: { date: "2026-03-09", count: 288 }, streak: { from: "2026-02-02", to: "2026-07-14", days: 163 },
-        heatmap: grid,
-        channels: [{ id: "1", name: "general", count: 7100 }, { id: "2", name: "debate", count: 4300 }, { id: "3", name: "tech", count: 2900 }, { id: "4", name: "sports", count: 980 }, { id: "5", name: "random", count: 682 }],
-        people: people.slice(0, 5).map((x, i) => ({ id: x.id, conversations: 1980 - i * 260 })),
-        labels: { counts: labels, top: "shameful", rank: { label: "shameful", rank: 4, of: 38 }, worst: msgs[3] },
-        vocabulary: { signature: ["zorp", "blimey", "heehee", "kerfuffle", "bonkers"].map((w, i) => ({ word: w, count: 60 - i * 9, lift: 12 - i })), emoji: [{ emoji: "😂", count: 131 }, { emoji: "🙃", count: 88 }, { emoji: "😍", count: 24 }], swears: 702 },
-        reactions: { received: 2110, given: 1340, received_emoji: [{ emoji: "😂", count: 640 }], given_emoji: [{ emoji: "true", count: 390 }], fans: [{ id: people[1]!.id, count: 455 }], favorites: [{ id: people[2]!.id, count: 170 }], top: { message: msgs[1], count: 38 } },
-        bot: {
-          voice_minutes: 6120, voice_buddy: { id: people[0]!.id, minutes: 3990 },
-          starboard: { entries: 96, best_count: 33, best: msgs[2] },
-          polls: { voted: 71, created: 22, archetype: "swing", twin: { id: people[3]!.id, affinity: 1, shared: 6 }, rival: { id: people[4]!.id, affinity: -0.43, shared: 7 } },
-          markets: { profit: 940.5, trades: 52, created: 11 },
-          casino: { games: 29, wins: 9, net: -48200, best_streak: 2, favorite: "blackjack" }
-        }
-      },
-      server: {
-        year: 2026, messages: 164800, authors: 48,
-        posters: [ME, ...people].map((x, i) => ({ id: x.id, count: 21400 - i * 2100 })),
-        months: [14100, 15020, 17300, 16110, 15400, 13900, 11800, 12100, 10900, 12600, 15800, 9780],
-        busiest_day: { date: "2026-03-09", count: 1320 }, heatmap: grid,
-        channels: [{ id: "1", name: "debate", count: 52100 }, { id: "2", name: "general", count: 49800 }, { id: "3", name: "tech", count: 12400 }],
-        reacted: msgs.slice(4, 7).map((m, i) => ({ message: m, count: 51 - i * 6 })),
-        labels: { ...labels, sexist: 900, ableist: 610 },
-        most_cancellable: people.slice(0, 3).map((x, i) => ({ id: x.id, count: 644 - i * 120 })),
-        emoji: [{ emoji: "😂", count: 4100 }, { emoji: "true", count: 3900 }, { emoji: "❤️", count: 3600 }, { emoji: "🔥", count: 1200 }]
-      }
-    }]
+    return [200, wrappedMock()]
+  }
+  if (route("GET", /^\/api\/wrapped\/title$/)) {
+    requireUser()
+    await nap(1800)
+    return [200, wrappedTitleMock()]
   }
   if (route("POST", /^\/api\/messages\/enrich$/)) {
     requireUser()

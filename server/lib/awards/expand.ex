@@ -62,6 +62,9 @@ defmodule Awards.Expand do
     end
   end
 
+  @doc "Asks the model one question and decodes its JSON answer. Providers may not keep what's sent."
+  def ask(system, user, timeout \\ 60_000), do: chat(system, user, timeout)
+
   defp number(n) when is_number(n), do: n * 1.0
 
   defp number(n) when is_binary(n) do

@@ -90,6 +90,7 @@ defmodule AwardsWeb.Router do
     pipe_through [:api, :voted]
 
     get "/wrapped", WrappedController, :show
+    get "/wrapped/title", WrappedController, :title
     get "/who-said-it", WhoSaidItController, :round
     post "/who-said-it/guess", WhoSaidItController, :guess
   end

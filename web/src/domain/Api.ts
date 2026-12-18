@@ -571,6 +571,24 @@ const WrappedEmoji = Schema.Struct({ emoji: Schema.String, count: Schema.Number,
 const WrappedChannel = Schema.Struct({ id: Schema.String, name: Schema.String, count: Schema.Number })
 const WrappedDay = Schema.Struct({ date: Schema.String, count: Schema.Number })
 const WrappedPeer = Schema.Struct({ id: Schema.String, affinity: Schema.Number, shared: Schema.Number })
+const WrappedNight = Schema.Struct({
+  message: opt(DiscordMessage),
+  messages: Schema.Number,
+  people: Schema.Number,
+  from: Iso,
+  to: Iso
+})
+const WrappedEras = Schema.Struct({
+  channels: Schema.Array(WrappedChannel),
+  months: Schema.Array(Schema.Struct({
+    month: Schema.Number,
+    count: Schema.Number,
+    mix: Schema.Array(Schema.Number),
+    home: opt(Schema.Struct({ id: Schema.String, name: Schema.String })),
+    words: Schema.Array(Schema.String)
+  }))
+})
+export type WrappedEras = typeof WrappedEras.Type
 
 export const WrappedBot = Schema.Struct({
   voice_minutes: opt(Schema.Number),
@@ -591,7 +609,18 @@ export const WrappedBot = Schema.Struct({
     net: Schema.Number,
     best_streak: opt(Schema.Number),
     favorite: opt(Schema.String)
-  }))
+  })),
+  typing: opt(Schema.Struct({ started: Schema.Number, dropped: Schema.Number })),
+  edits: opt(Schema.Number),
+  deletes: opt(Schema.Number),
+  listening: opt(Schema.Struct({
+    plays: Schema.Number,
+    minutes: Schema.Number,
+    artist_count: Schema.Number,
+    artists: Schema.Array(Schema.Struct({ name: Schema.String, plays: Schema.Number })),
+    songs: Schema.Array(Schema.Struct({ name: Schema.String, artist: Schema.String, plays: Schema.Number }))
+  })),
+  activities: opt(Schema.Array(Schema.Struct({ name: Schema.String, minutes: Schema.Number })))
 })
 export type WrappedBot = typeof WrappedBot.Type
 
@@ -629,6 +658,31 @@ export const WrappedMe = Schema.Struct({
     favorites: Schema.Array(WrappedCount),
     top: opt(Schema.Struct({ message: DiscordMessage, count: Schema.Number }))
   })),
+  daily: opt(Schema.Array(Schema.Number)),
+  eras: opt(WrappedEras),
+  replies: opt(Schema.Struct({
+    sent: Schema.Number,
+    received: Schema.Number,
+    seconds: opt(Schema.Number),
+    people: Schema.Array(Schema.Struct({ id: Schema.String, to: Schema.Number, from: Schema.Number })),
+    top: opt(Schema.Struct({ message: opt(DiscordMessage), count: Schema.Number }))
+  })),
+  sparks: opt(Schema.Struct({
+    opened: Schema.Number,
+    closed: Schema.Number,
+    rank: opt(Schema.Number),
+    of: Schema.Number,
+    quiet_minutes: Schema.Number,
+    best: opt(WrappedNight)
+  })),
+  twin: opt(Schema.Struct({
+    id: Schema.String,
+    match: Schema.Number,
+    far: opt(Schema.Struct({ id: Schema.String, match: Schema.Number })),
+    around: Schema.Array(Schema.Struct({ id: Schema.String, match: Schema.Number, angle: Schema.Number })),
+    of: Schema.Number,
+    own: opt(DiscordMessage)
+  })),
   bot: opt(WrappedBot)
 })
 export type WrappedMe = typeof WrappedMe.Type
@@ -645,7 +699,41 @@ export const WrappedServer = Schema.Struct({
   reacted: Schema.Array(Schema.Struct({ message: DiscordMessage, count: Schema.Number })),
   labels: Schema.Record(Schema.String, Schema.Number),
   most_cancellable: Schema.Array(WrappedCount),
-  emoji: Schema.Array(WrappedEmoji)
+  emoji: Schema.Array(WrappedEmoji),
+  daily: opt(Schema.Array(Schema.Number)),
+  eras: opt(WrappedEras),
+  nights: opt(Schema.Array(WrappedNight)),
+  conversations: opt(Schema.Number),
+  openers: opt(Schema.Array(WrappedCount)),
+  closers: opt(Schema.Array(WrappedCount)),
+  quiet_minutes: opt(Schema.Number),
+  voices: opt(Schema.Struct({
+    people: Schema.Array(Schema.Struct({ id: Schema.String, x: Schema.Number, y: Schema.Number, count: Schema.Number })),
+    pair: Schema.Struct({ a: Schema.String, b: Schema.String, match: Schema.Number })
+  })),
+  replies: opt(Schema.Struct({
+    total: Schema.Number,
+    people: Schema.Array(WrappedCount),
+    links: Schema.Array(Schema.Struct({
+      a: Schema.String,
+      b: Schema.String,
+      ab: Schema.Number,
+      ba: Schema.Number,
+      count: Schema.Number
+    }))
+  })),
+  soundtrack: opt(Schema.Struct({
+    listeners: Schema.Number,
+    plays: Schema.Number,
+    artists: Schema.Array(Schema.Struct({ name: Schema.String, listeners: Schema.Number, plays: Schema.Number })),
+    songs: Schema.Array(Schema.Struct({
+      name: Schema.String,
+      artist: Schema.String,
+      listeners: Schema.Number,
+      plays: Schema.Number
+    }))
+  })),
+  activities: opt(Schema.Array(Schema.Struct({ name: Schema.String, players: Schema.Number, minutes: Schema.Number })))
 })
 export type WrappedServer = typeof WrappedServer.Type
 
@@ -658,6 +746,12 @@ export const Wrapped = Schema.Struct({
   sources: Schema.Record(Schema.String, Schema.Struct({ from: NullableIso, to: NullableIso }))
 })
 export type Wrapped = typeof Wrapped.Type
+
+/** The title a model wrote for my year, and the line under it. Null when there isn't one. */
+export const WrappedTitle = Schema.Struct({
+  title: Schema.NullOr(Schema.Struct({ title: Schema.String, line: Schema.String }))
+})
+export type WrappedTitle = typeof WrappedTitle.Type
 export const Unlock = Schema.Struct({
   required: Schema.Boolean,
   unlocked: Schema.Boolean,
