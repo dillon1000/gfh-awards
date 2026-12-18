@@ -6,9 +6,20 @@ defmodule AwardsWeb.PrivacyTest do
 
   setup do
     now = DateTime.utc_now()
-    Repo.insert!(%Member{id: "1", username: "alice", joined_at: now, first_seen_at: now, last_synced_at: now})
+
+    Repo.insert!(%Member{
+      id: "1",
+      username: "alice",
+      joined_at: now,
+      first_seen_at: now,
+      last_synced_at: now
+    })
+
     {:ok, season} = Seasons.create_season(%{"title" => "S", "status" => "voting"}, "1")
-    {:ok, award} = Seasons.create_award(season, %{"title" => "A", "nominee_source" => "any_member"})
+
+    {:ok, award} =
+      Seasons.create_award(season, %{"title" => "A", "nominee_source" => "any_member"})
+
     %{award: award}
   end
 
@@ -18,7 +29,18 @@ defmodule AwardsWeb.PrivacyTest do
     end
   end
 
-  test "anonymous award pages don't list every member", %{conn: conn, award: award} do
-    assert %{"nominees" => []} = conn |> get("/api/awards/#{award.id}") |> json_response(200)
+  test "seasons, awards, nominees and results are hidden while logged out", %{
+    conn: conn,
+    award: award
+  } do
+    for path <- [
+          "/api/seasons",
+          "/api/seasons/s",
+          "/api/seasons/s/results",
+          "/api/awards/#{award.id}",
+          "/api/awards/#{award.id}/results"
+        ] do
+      assert %{"error" => %{"code" => "unauthorized"}} = conn |> get(path) |> json_response(401)
+    end
   end
 end

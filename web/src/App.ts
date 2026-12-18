@@ -5,7 +5,7 @@ import { AsyncResult } from "effect/reactivity"
 import { Command, Component, Head, Router, UiSchema } from "effect/ui"
 import { Html, HtmlHead } from "effect/ui/html"
 import { TrackPageView } from "./analytics/Analytics.ts"
-import { DiscordLogo, loginHref, PageSkeleton } from "./components/common.ts"
+import { DiscordLogo, LoginButton, loginHref, PageSkeleton } from "./components/common.ts"
 import { ErrorState, Page } from "./ui/Page.ts"
 import { LogOut } from "./components/LogOut.ts"
 import { VoteGate } from "./components/VoteGate.ts"
@@ -106,10 +106,11 @@ const AppNoDeps = Html.component({
     const me = AsyncResult.isSuccess(h.queries.me) ? h.queries.me.value : null
     const user = me?.user ?? null
     const section = sectionOf(model.route)
+    const allowed = user !== null && (user.is_member || user.is_admin)
     const links: ReadonlyArray<{ key: Section; label: string; href: string; icon: IconName }> = [
-      { key: "seasons", label: "Seasons", href: AppRoute.Home.href(), icon: "trophy" },
-      ...(user !== null && (user.is_member || user.is_admin)
+      ...(allowed
         ? [
+          { key: "seasons" as const, label: "Seasons", href: AppRoute.Home.href(), icon: "trophy" as const },
           { key: "members" as const, label: "Members", href: AppRoute.Members.href(), icon: "users" as const },
           { key: "insights" as const, label: "Insights", href: AppRoute.Insights.href(), icon: "chart-bar" as const },
           { key: "wrapped" as const, label: "Wrapped", href: AppRoute.Wrapped.href(), icon: "sparkle" as const },
@@ -208,12 +209,26 @@ const AppNoDeps = Html.component({
           )
         ),
         h.main.class("app-main").attr("id", "main").children(
-          user !== null && !user.is_member &&
-            h.div.class("app-banner").attr("role", "note").children(
-              Icon(h, "info", { size: 16, weight: "fill" }),
-              `You're logged in but not in ${me?.guild?.name ?? "the server"}, so you can look around but not vote.`
-            ),
-          page
+          me === null
+            ? PageSkeleton(h, 3)
+            : user === null
+            ? Page(h).children(
+              h.div.class("app-signin").children(
+                h.span.class("app-signin-icon").children(Icon(h, "lock", { size: 24, weight: "fill" })),
+                h.h1.class("app-signin-title").children("Sign in to see the awards"),
+                h.p.class("app-signin-text").children(`Everything here is for members of ${me.guild?.name ?? "the server"}.`),
+                LoginButton(h)
+              )
+            )
+            : !allowed
+            ? Page(h).children(
+              h.div.class("app-signin").children(
+                h.span.class("app-signin-icon").children(Icon(h, "lock", { size: 24, weight: "fill" })),
+                h.h1.class("app-signin-title").children("Members only"),
+                h.p.class("app-signin-text").children(`You're signed in, but not in ${me.guild?.name ?? "the server"}, so there's nothing to show you.`)
+              )
+            )
+            : page
         )
       ),
       NavDrawer(h, {

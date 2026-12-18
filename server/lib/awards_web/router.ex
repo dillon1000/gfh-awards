@@ -55,11 +55,6 @@ defmodule AwardsWeb.Router do
 
     get "/health", HealthController, :show
     get "/me", MeController, :show
-    get "/seasons", SeasonController, :index
-    get "/seasons/:slug", SeasonController, :show
-    get "/seasons/:slug/results", SeasonController, :results
-    get "/awards/:id", AwardController, :show
-    get "/awards/:id/results", AwardController, :results
   end
 
   scope "/api", AwardsWeb do
@@ -74,6 +69,11 @@ defmodule AwardsWeb.Router do
   scope "/api", AwardsWeb do
     pipe_through [:api, :guild_member]
 
+    get "/seasons", SeasonController, :index
+    get "/seasons/:slug", SeasonController, :show
+    get "/seasons/:slug/results", SeasonController, :results
+    get "/awards/:id", AwardController, :show
+    get "/awards/:id/results", AwardController, :results
     get "/members", MemberController, :index
     get "/messages/search", MessageController, :search
     get "/messages/channels", MessageController, :channels
