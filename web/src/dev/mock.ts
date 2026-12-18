@@ -566,6 +566,43 @@ const handle = async (method: string, path: string, query: URLSearchParams, req:
     if (/\bbreakit\b/i.test(words)) throw new HttpError(502, "unavailable", "Discord search failed: :timeout")
     return [200, searchMessages(query)]
   }
+  if (route("GET", /^\/api\/unlock$/)) {
+    requireUser()
+    const season = seasons.find((s) => s.status === "voting") ?? null
+    if (season === null) return [200, { required: false, unlocked: true, voted: 0, needed: 0, total: 0, season: null }]
+    const ids = awards.filter((a) => a.season_id === season.id).map((a) => a.id)
+    const voted = ballots.filter((b) => b.voter === me!.id && ids.includes(b.award_id)).length
+    const needed = Math.ceil(ids.length * 0.75)
+    const unlocked = voted >= needed || (me!.is_admin && process.env.MOCK_LOCKED !== "1")
+    return [200, { required: true, unlocked, voted, needed, total: ids.length, season: { slug: season.slug, title: season.title, status: season.status } }]
+  }
+  if (route("GET", /^\/api\/who-said-it$/)) {
+    requireUser()
+    await nap(250)
+    const seen = new Set((query.get("seen") ?? "").split(",").filter(Boolean))
+    const lines = [
+      "i would simply commit several war crimes for a good burrito",
+      "if you vote for him you should be legally required to wear a cone",
+      "be honest, who here has never thought about it",
+      "I'm going to start a cult and none of you are invited",
+      "genuinely the worst take ever posted in this server and I've read all of them"
+    ]
+    const left = lines.map((text, i) => ({ id: `wsi${i}`, text })).filter((x) => !seen.has(x.id))
+    if (left.length === 0) return [200, { round: null }]
+    const pick = left[0]!
+    const people = members.filter((x) => x.id !== me!.id)
+    const at = Number(pick.id.slice(3))
+    const options = [0, 1, 2, 3].map((k) => people[(at * 3 + k) % people.length]!)
+    const answer = options[(at + 1) % 4]!
+    return [200, { round: { id: pick.id, text: pick.text, options: options.map((o) => ({ id: o.id, display_name: o.display_name, avatar_url: o.avatar_url })), token: `${pick.id}:${answer.id}` } }]
+  }
+  if (route("POST", /^\/api\/who-said-it\/guess$/)) {
+    requireUser()
+    await nap(150)
+    const { token, pick } = body as { token: string; pick: string }
+    const [id, answer] = token.split(":")
+    return [200, { id, answer, correct: pick === answer }]
+  }
   if (route("GET", /^\/api\/wrapped$/)) {
     requireUser()
     await nap(500)

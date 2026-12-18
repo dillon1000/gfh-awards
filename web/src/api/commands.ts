@@ -7,7 +7,8 @@ import {
   ResultsTag,
   RulesTag,
   SeasonsTag,
-  SyncTag
+  SyncTag,
+  WhoSaidItGuess
 } from "#domain/Api"
 import { Effect, Layer, Schema } from "effect"
 import { Command } from "effect/ui"
@@ -114,7 +115,21 @@ export class AdminWrite extends Command.Service<AdminWrite>()("gfh/AdminWrite", 
   }))
 }
 
+/** Checks my Who said it guess. The server holds the answer until I pick. */
+export class GuessWhoSaidIt extends Command.Service<GuessWhoSaidIt>()("gfh/GuessWhoSaidIt", {
+  args: { token: Schema.String, pick: Schema.String },
+  success: WhoSaidItGuess,
+  error: ApiError,
+  invalidates: () => []
+}) {
+  static readonly layer = this.toLayer(Effect.gen(function*() {
+    const api = yield* Api
+    return ({ token, pick }) => api.request("POST", "/api/who-said-it/guess", WhoSaidItGuess, { token, pick })
+  }))
+}
+
 export const CommandsLayer = Layer.mergeAll(
+  GuessWhoSaidIt.layer,
   CastBallot.layer,
   ClearBallot.layer,
   Nominate.layer,

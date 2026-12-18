@@ -15,6 +15,25 @@ defmodule AwardsWeb.Plugs.Require do
     end
   end
 
+  def call(conn, :voted) do
+    cond do
+      is_nil(conn.assigns[:user]) ->
+        halt_with(conn, 401, "unauthorized", "Log in first.")
+
+      conn.assigns[:is_admin] ->
+        conn
+
+      not conn.assigns[:is_member] ->
+        halt_with(conn, 403, "forbidden", "Only server members can see this.")
+
+      Awards.Unlock.unlocked?(conn.assigns.user.id) ->
+        conn
+
+      true ->
+        halt_with(conn, 403, "vote_first", "Vote on most of this season's awards to open this.")
+    end
+  end
+
   def call(conn, :admin) do
     cond do
       is_nil(conn.assigns[:user]) -> halt_with(conn, 401, "unauthorized", "Log in first.")

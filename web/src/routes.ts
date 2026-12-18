@@ -23,6 +23,7 @@ export const AppRoute = Route.union({
   Wrapped: Route.make("/wrapped", {
     search: { view: Schema.optional(Schema.String) }
   }),
+  WhoSaidIt: Route.make("/who-said-it"),
   Admin: Route.make("/admin", {
     search: {
       tab: AdminTab.pipe(Schema.withDecodingDefaultKey(Effect.succeed("seasons" as const))),

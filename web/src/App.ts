@@ -1,5 +1,5 @@
 import { CommandsLayer } from "#api/commands"
-import { GetMe, QueriesLayer } from "#api/queries"
+import { GetMe, GetUnlock, QueriesLayer } from "#api/queries"
 import { Layer, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, Component, Head, Router, UiSchema } from "effect/ui"
@@ -8,6 +8,7 @@ import { TrackPageView } from "./analytics/Analytics.ts"
 import { DiscordLogo, loginHref, PageSkeleton } from "./components/common.ts"
 import { ErrorState, Page } from "./ui/Page.ts"
 import { LogOut } from "./components/LogOut.ts"
+import { VoteGate } from "./components/VoteGate.ts"
 import { AwardPage } from "./pages/awards/AwardPage.ts"
 import { HomePage } from "./pages/HomePage.ts"
 import { MemberPage } from "./pages/members/MemberPage.ts"
@@ -29,6 +30,7 @@ const AppNavigation = Router.navigable(AppRoute)
 const AdminPage = Component.lazy("AdminPage", () => import("./pages/admin/AdminPage.ts").then((m) => m.AdminPage))
 const InsightsPage = Component.lazy("InsightsPage", () => import("./pages/insights/InsightsPage.ts").then((m) => m.InsightsPage))
 const WrappedPage = Component.lazy("WrappedPage", () => import("./pages/wrapped/WrappedPage.ts").then((m) => m.WrappedPage))
+const WhoSaidItPage = Component.lazy("WhoSaidItPage", () => import("./pages/game/WhoSaidItPage.ts").then((m) => m.WhoSaidItPage))
 
 const lazyFallback = <M>(h: Html.H<M>) => (result: { readonly _tag: string }) =>
   result._tag === "Failure"
@@ -43,7 +45,7 @@ export const AppMessage = UiSchema.TaggedEnum({
   ClickedHome: {}
 })
 
-type Section = "seasons" | "members" | "insights" | "wrapped" | "admin" | null
+type Section = "seasons" | "members" | "insights" | "wrapped" | "game" | "admin" | null
 
 const sectionOf = (route: AppRoute): Section => {
   switch (route._tag) {
@@ -60,6 +62,8 @@ const sectionOf = (route: AppRoute): Section => {
       return "insights"
     case "Wrapped":
       return "wrapped"
+    case "WhoSaidIt":
+      return "game"
     case "Admin":
       return "admin"
     case "NotFound":
@@ -72,7 +76,13 @@ const AppNoDeps = Html.component({
   props: Schema.Struct({ route: AppRoute }),
   model: Schema.Struct({ route: AppRoute, drawer: Schema.Boolean }),
   message: AppMessage,
-  queries: { me: { query: GetMe, args: () => ({}) } }
+  queries: {
+    me: { query: GetMe, args: () => ({}) },
+    unlock: {
+      query: GetUnlock,
+      args: ({ model }) => (model.route._tag === "Wrapped" || model.route._tag === "WhoSaidIt" ? {} : undefined)
+    }
+  }
 }).make({
   init: ($) => ({ route: $.props.route, drawer: false }),
   update: ($, message) =>
@@ -102,7 +112,8 @@ const AppNoDeps = Html.component({
         ? [
           { key: "members" as const, label: "Members", href: AppRoute.Members.href(), icon: "users" as const },
           { key: "insights" as const, label: "Insights", href: AppRoute.Insights.href(), icon: "chart-bar" as const },
-          { key: "wrapped" as const, label: "Wrapped", href: AppRoute.Wrapped.href(), icon: "sparkle" as const }
+          { key: "wrapped" as const, label: "Wrapped", href: AppRoute.Wrapped.href(), icon: "sparkle" as const },
+          { key: "game" as const, label: "Who said it", href: AppRoute.WhoSaidIt.href(), icon: "chats-circle" as const }
         ]
         : []),
       ...(user?.is_admin === true
@@ -117,6 +128,14 @@ const AppNoDeps = Html.component({
         "data-track-to": link.label
       }).children(drawer && Icon(h, link.icon, { size: 18 }), link.label)
     const route = model.route
+    const gated = <A>(feature: string, page: () => A) =>
+      user === null
+        ? page()
+        : AsyncResult.match(h.queries.unlock, {
+          onInitial: () => PageSkeleton(h, 3),
+          onFailure: () => page(),
+          onSuccess: ({ value }) => (value.unlocked ? page() : VoteGate(h, value, feature))
+        })
     const page = AppRoute.match(route, {
       Home: (route) => HomePage(h, { key: AppRoute.printPath(route) }),
       Season: (route) => SeasonPage(h, { key: AppRoute.printPath(route), props: { slug: route.params.slug } }),
@@ -137,7 +156,8 @@ const AppNoDeps = Html.component({
       Members: (route) => MembersPage(h, { key: AppRoute.printPath(route), props: { route } }),
       Member: (route) => MemberPage(h, { key: AppRoute.printPath(route), props: { id: route.params.id } }),
       Insights: (route) => InsightsPage(h, { key: AppRoute.printPath(route), props: { route }, fallback: lazyFallback(h) }),
-      Wrapped: (route) => WrappedPage(h, { key: "wrapped", props: { route }, fallback: lazyFallback(h) }),
+      Wrapped: (route) => gated("Wrapped", () => WrappedPage(h, { key: "wrapped", props: { route }, fallback: lazyFallback(h) })),
+      WhoSaidIt: () => gated("Who said it", () => WhoSaidItPage(h, { key: "who-said-it", fallback: lazyFallback(h) })),
       Admin: (route) => AdminPage(h, { key: AppRoute.printPath(route), props: { route }, fallback: lazyFallback(h) }),
       NotFound: (route) => NotFoundPage(h, { key: AppRoute.printPath(route) })
     })

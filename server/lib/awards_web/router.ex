@@ -26,6 +26,10 @@ defmodule AwardsWeb.Router do
     plug AwardsWeb.Plugs.Require, :guild_member
   end
 
+  pipeline :voted do
+    plug AwardsWeb.Plugs.Require, :voted
+  end
+
   pipeline :admin do
     plug AwardsWeb.Plugs.Require, :admin
   end
@@ -75,11 +79,19 @@ defmodule AwardsWeb.Router do
     get "/messages/channels", MessageController, :channels
     post "/messages/rerank", MessageController, :rerank
     post "/messages/enrich", MessageController, :enrich
-    get "/wrapped", WrappedController, :show
+    get "/unlock", UnlockController, :show
     get "/awards/:id/suggestions", AwardController, :suggestions
     get "/members/:id", MemberController, :show
     get "/roles", MemberController, :roles
     get "/insights", InsightsController, :show
+  end
+
+  scope "/api", AwardsWeb do
+    pipe_through [:api, :voted]
+
+    get "/wrapped", WrappedController, :show
+    get "/who-said-it", WhoSaidItController, :round
+    post "/who-said-it/guess", WhoSaidItController, :guess
   end
 
   scope "/api/admin", AwardsWeb.Admin do

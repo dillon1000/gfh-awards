@@ -1,0 +1,15 @@
+.app-lock { display: grid; justify-items: center; gap: 14px; width: min(100%, 460px); margin: 48px auto 0; text-align: center; }
+.app-lock-icon {
+  display: grid; place-items: center; width: 56px; height: 56px; border-radius: var(--radius-full);
+  background: var(--accent-soft); color: var(--accent-text);
+}
+.app-lock-title { margin: 0; font-family: var(--font-display); font-size: var(--text-xl); font-weight: 700; color: var(--text); }
+.app-lock-text { margin: 0; color: var(--text-dim); font-size: var(--text-md); line-height: 1.5; }
+.app-lock-meter { position: relative; width: 100%; height: 10px; border-radius: var(--radius-full); background: var(--raised); overflow: hidden; }
+.app-lock-fill {
+  position: absolute; inset: 0 auto 0 0; border-radius: var(--radius-full); background: var(--accent);
+  transform-origin: left; animation: app-lock-fill 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.app-lock-goal { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--yellow); }
+.app-lock-count { font-size: var(--text-sm); color: var(--text-dim); font-variant-numeric: tabular-nums; }
+@keyframes app-lock-fill { from { transform: scaleX(0); } }

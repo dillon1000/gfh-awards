@@ -658,3 +658,30 @@ export const Wrapped = Schema.Struct({
   sources: Schema.Record(Schema.String, Schema.Struct({ from: NullableIso, to: NullableIso }))
 })
 export type Wrapped = typeof Wrapped.Type
+export const Unlock = Schema.Struct({
+  required: Schema.Boolean,
+  unlocked: Schema.Boolean,
+  voted: Schema.Number,
+  needed: Schema.Number,
+  total: Schema.Number,
+  season: Schema.NullOr(Schema.Struct({ slug: Schema.String, title: Schema.String, status: Schema.String }))
+})
+export type Unlock = typeof Unlock.Type
+
+export const WhoSaidItOption = Schema.Struct({
+  id: Schema.String,
+  display_name: Schema.String,
+  avatar_url: Schema.NullOr(Schema.String)
+})
+export type WhoSaidItOption = typeof WhoSaidItOption.Type
+
+export const WhoSaidItRound = Schema.Struct({
+  id: Schema.String,
+  text: Schema.String,
+  options: Schema.Array(WhoSaidItOption),
+  token: Schema.String
+})
+export type WhoSaidItRound = typeof WhoSaidItRound.Type
+
+export const WhoSaidItGuess = Schema.Struct({ id: Schema.String, answer: Schema.String, correct: Schema.Boolean })
+export type WhoSaidItGuess = typeof WhoSaidItGuess.Type

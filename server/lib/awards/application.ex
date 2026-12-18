@@ -10,6 +10,8 @@ defmodule Awards.Application do
     AwardsWeb.Plugs.ServerHeaders.attach()
     Awards.Embeddings.init()
     Awards.Wrapped.init()
+    Awards.WhoSaidIt.init()
+    Awards.Unlock.init()
 
     children = [
       AwardsWeb.Telemetry,

@@ -30,6 +30,8 @@ import {
   MessageSuggestions,
   DiscordMessage,
   HiddenEntries,
+  Unlock,
+  WhoSaidItRound,
   Wrapped
 } from "#domain/Api"
 import { Effect, Layer, Schema } from "effect"
@@ -351,6 +353,34 @@ export class EnrichMessages extends Query.Service<EnrichMessages>()("gfh/EnrichM
   }))
 }
 
+/** How close I am to opening Wrapped and Who said it, which take most of this season's votes. */
+export class GetUnlock extends Query.Service<GetUnlock>()("gfh/GetUnlock", {
+  args: {},
+  success: Unlock,
+  error: ApiError,
+  staleTime: "1 minute",
+  tags: [AwardsTag]
+}) {
+  static readonly layer = this.toLayer(Effect.gen(function*() {
+    const api = yield* Api
+    return () => api.request("GET", "/api/unlock", Unlock)
+  }))
+}
+
+/** Round `n` of Who said it, skipping messages I've already seen. Rounds don't refresh on their own. */
+export class GetWhoSaidIt extends Query.Service<GetWhoSaidIt>()("gfh/GetWhoSaidIt", {
+  args: { n: Schema.Number, seen: Schema.Array(Schema.String) },
+  success: Schema.Struct({ round: Schema.NullOr(WhoSaidItRound) }),
+  error: ApiError,
+  staleTime: "1 hour"
+}) {
+  static readonly layer = this.toLayer(Effect.gen(function*() {
+    const api = yield* Api
+    return ({ seen }) =>
+      api.request("GET", `/api/who-said-it${query({ seen: seen.join(",") })}`, Schema.Struct({ round: Schema.NullOr(WhoSaidItRound) }))
+  }))
+}
+
 /** My year on the server and the server's year, from the channels I can read. */
 export class GetWrapped extends Query.Service<GetWrapped>()("gfh/GetWrapped", {
   args: { year: Schema.NullOr(Schema.Number) },
@@ -412,6 +442,8 @@ export const QueriesLayer = Layer.mergeAll(
   RerankMessages.layer,
   EnrichMessages.layer,
   GetWrapped.layer,
+  GetUnlock.layer,
+  GetWhoSaidIt.layer,
   GetSuggestions.layer,
   ListHiddenEntries.layer,
   ListMessageChannels.layer
