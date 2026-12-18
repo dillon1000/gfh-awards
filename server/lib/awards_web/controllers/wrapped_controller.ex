@@ -6,6 +6,7 @@ defmodule AwardsWeb.WrappedController do
   alias AwardsWeb.Serial
 
   @year 2026
+  @left_out ~w(wordle)
 
   @doc "My 2026 and the server's 2026, from the channels I can read."
   def show(conn, _params) do
@@ -53,13 +54,14 @@ defmodule AwardsWeb.WrappedController do
     json(conn, %{title: title})
   end
 
-  # The channels I can read, leaving out the age-restricted ones.
+  # The channels I can read, leaving out the age-restricted ones and game channels like #wordle,
+  # whose pasted results swamp words, emoji and counts.
   defp readable(user_id) do
     all = Messages.channels()
 
     user_id
     |> Messages.readable_ids(all)
-    |> MapSet.reject(&(all[&1]["nsfw"] == true))
+    |> MapSet.reject(&(all[&1]["nsfw"] == true or all[&1]["name"] in @left_out))
     |> MapSet.to_list()
   end
 
