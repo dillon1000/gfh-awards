@@ -29,7 +29,8 @@ import {
   MessageRerank,
   MessageSuggestions,
   DiscordMessage,
-  HiddenEntries
+  HiddenEntries,
+  Wrapped
 } from "#domain/Api"
 import { Effect, Layer, Schema } from "effect"
 import { Query } from "effect/ui"
@@ -350,6 +351,19 @@ export class EnrichMessages extends Query.Service<EnrichMessages>()("gfh/EnrichM
   }))
 }
 
+/** My year on the server and the server's year, from the channels I can read. */
+export class GetWrapped extends Query.Service<GetWrapped>()("gfh/GetWrapped", {
+  args: { year: Schema.NullOr(Schema.Number) },
+  success: Wrapped,
+  error: ApiError,
+  staleTime: "10 minutes"
+}) {
+  static readonly layer = this.toLayer(Effect.gen(function*() {
+    const api = yield* Api
+    return ({ year }) => api.request("GET", `/api/wrapped${year === null ? "" : `?year=${year}`}`, Wrapped)
+  }))
+}
+
 /** Suggested messages for a message award, from channels I can read. */
 export class GetSuggestions extends Query.Service<GetSuggestions>()("gfh/GetSuggestions", {
   args: { awardId: Schema.Number },
@@ -397,6 +411,7 @@ export const QueriesLayer = Layer.mergeAll(
   SearchMessages.layer,
   RerankMessages.layer,
   EnrichMessages.layer,
+  GetWrapped.layer,
   GetSuggestions.layer,
   ListHiddenEntries.layer,
   ListMessageChannels.layer

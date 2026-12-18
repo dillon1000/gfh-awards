@@ -28,6 +28,7 @@ const AppNavigation = Router.navigable(AppRoute)
 
 const AdminPage = Component.lazy("AdminPage", () => import("./pages/admin/AdminPage.ts").then((m) => m.AdminPage))
 const InsightsPage = Component.lazy("InsightsPage", () => import("./pages/insights/InsightsPage.ts").then((m) => m.InsightsPage))
+const WrappedPage = Component.lazy("WrappedPage", () => import("./pages/wrapped/WrappedPage.ts").then((m) => m.WrappedPage))
 
 const lazyFallback = <M>(h: Html.H<M>) => (result: { readonly _tag: string }) =>
   result._tag === "Failure"
@@ -42,7 +43,7 @@ export const AppMessage = UiSchema.TaggedEnum({
   ClickedHome: {}
 })
 
-type Section = "seasons" | "members" | "insights" | "admin" | null
+type Section = "seasons" | "members" | "insights" | "wrapped" | "admin" | null
 
 const sectionOf = (route: AppRoute): Section => {
   switch (route._tag) {
@@ -57,6 +58,8 @@ const sectionOf = (route: AppRoute): Section => {
       return "members"
     case "Insights":
       return "insights"
+    case "Wrapped":
+      return "wrapped"
     case "Admin":
       return "admin"
     case "NotFound":
@@ -98,7 +101,8 @@ const AppNoDeps = Html.component({
       ...(user !== null && (user.is_member || user.is_admin)
         ? [
           { key: "members" as const, label: "Members", href: AppRoute.Members.href(), icon: "users" as const },
-          { key: "insights" as const, label: "Insights", href: AppRoute.Insights.href(), icon: "chart-bar" as const }
+          { key: "insights" as const, label: "Insights", href: AppRoute.Insights.href(), icon: "chart-bar" as const },
+          { key: "wrapped" as const, label: "Wrapped", href: AppRoute.Wrapped.href(), icon: "sparkle" as const }
         ]
         : []),
       ...(user?.is_admin === true
@@ -133,6 +137,7 @@ const AppNoDeps = Html.component({
       Members: (route) => MembersPage(h, { key: AppRoute.printPath(route), props: { route } }),
       Member: (route) => MemberPage(h, { key: AppRoute.printPath(route), props: { id: route.params.id } }),
       Insights: (route) => InsightsPage(h, { key: AppRoute.printPath(route), props: { route }, fallback: lazyFallback(h) }),
+      Wrapped: (route) => WrappedPage(h, { key: "wrapped", props: { route }, fallback: lazyFallback(h) }),
       Admin: (route) => AdminPage(h, { key: AppRoute.printPath(route), props: { route }, fallback: lazyFallback(h) }),
       NotFound: (route) => NotFoundPage(h, { key: AppRoute.printPath(route) })
     })

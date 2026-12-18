@@ -9,6 +9,7 @@ defmodule Awards.Application do
   def start(_type, _args) do
     AwardsWeb.Plugs.ServerHeaders.attach()
     Awards.Embeddings.init()
+    Awards.Wrapped.init()
 
     children = [
       AwardsWeb.Telemetry,

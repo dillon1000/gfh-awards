@@ -565,3 +565,96 @@ export const ResultsTag = Query.Tag("results")
 export const MembersTag = Query.Tag("members")
 export const RulesTag = Query.Tag("rules")
 export const SyncTag = Query.Tag("sync")
+
+const WrappedCount = Schema.Struct({ id: Schema.String, count: Schema.Number })
+const WrappedEmoji = Schema.Struct({ emoji: Schema.String, count: Schema.Number })
+const WrappedChannel = Schema.Struct({ id: Schema.String, name: Schema.String, count: Schema.Number })
+const WrappedDay = Schema.Struct({ date: Schema.String, count: Schema.Number })
+const WrappedPeer = Schema.Struct({ id: Schema.String, affinity: Schema.Number, shared: Schema.Number })
+
+export const WrappedBot = Schema.Struct({
+  voice_minutes: opt(Schema.Number),
+  voice_buddy: opt(Schema.Struct({ id: Schema.String, minutes: Schema.Number })),
+  starboard: opt(Schema.Struct({ entries: Schema.Number, best_count: opt(Schema.Number), best: opt(DiscordMessage) })),
+  polls: opt(Schema.Struct({
+    voted: opt(Schema.Number),
+    created: opt(Schema.Number),
+    archetype: opt(Schema.String),
+    with_winner: opt(Schema.Number),
+    twin: opt(WrappedPeer),
+    rival: opt(WrappedPeer)
+  })),
+  markets: opt(Schema.Struct({ profit: opt(Schema.Number), trades: opt(Schema.Number), created: opt(Schema.Number) })),
+  casino: opt(Schema.Struct({
+    games: Schema.Number,
+    wins: Schema.Number,
+    net: Schema.Number,
+    best_streak: opt(Schema.Number),
+    favorite: opt(Schema.String)
+  }))
+})
+export type WrappedBot = typeof WrappedBot.Type
+
+export const WrappedMe = Schema.Struct({
+  year: Schema.Number,
+  messages: Schema.Number,
+  words: opt(Schema.Number),
+  active_days: opt(Schema.Number),
+  rank: opt(Schema.Number),
+  authors: opt(Schema.Number),
+  share: opt(Schema.Number),
+  first: opt(DiscordMessage),
+  busiest_day: opt(WrappedDay),
+  streak: opt(Schema.Struct({ from: Schema.String, to: Schema.String, days: Schema.Number })),
+  heatmap: opt(Schema.Array(Schema.Array(Schema.Number))),
+  channels: opt(Schema.Array(WrappedChannel)),
+  people: opt(Schema.Array(Schema.Struct({ id: Schema.String, conversations: Schema.Number }))),
+  labels: opt(Schema.Struct({
+    counts: Schema.Record(Schema.String, Schema.Number),
+    top: opt(Schema.String),
+    rank: opt(Schema.Struct({ label: Schema.String, rank: Schema.Number, of: Schema.Number })),
+    worst: opt(DiscordMessage)
+  })),
+  vocabulary: opt(Schema.Struct({
+    signature: Schema.Array(Schema.Struct({ word: Schema.String, count: Schema.Number, lift: Schema.Number })),
+    emoji: Schema.Array(WrappedEmoji),
+    swears: Schema.Number
+  })),
+  reactions: opt(Schema.Struct({
+    received: Schema.Number,
+    given: Schema.Number,
+    received_emoji: Schema.Array(WrappedEmoji),
+    given_emoji: Schema.Array(WrappedEmoji),
+    fans: Schema.Array(WrappedCount),
+    favorites: Schema.Array(WrappedCount),
+    top: opt(Schema.Struct({ message: DiscordMessage, count: Schema.Number }))
+  })),
+  bot: opt(WrappedBot)
+})
+export type WrappedMe = typeof WrappedMe.Type
+
+export const WrappedServer = Schema.Struct({
+  year: Schema.Number,
+  messages: Schema.Number,
+  authors: Schema.Number,
+  posters: Schema.Array(WrappedCount),
+  months: Schema.Array(Schema.Number),
+  busiest_day: opt(WrappedDay),
+  heatmap: Schema.Array(Schema.Array(Schema.Number)),
+  channels: Schema.Array(WrappedChannel),
+  reacted: Schema.Array(Schema.Struct({ message: DiscordMessage, count: Schema.Number })),
+  labels: Schema.Record(Schema.String, Schema.Number),
+  most_cancellable: Schema.Array(WrappedCount),
+  emoji: Schema.Array(WrappedEmoji)
+})
+export type WrappedServer = typeof WrappedServer.Type
+
+export const Wrapped = Schema.Struct({
+  year: Schema.NullOr(Schema.Number),
+  years: Schema.Array(Schema.Number),
+  me: Schema.NullOr(WrappedMe),
+  server: Schema.NullOr(WrappedServer),
+  members: Schema.Record(Schema.String, Member),
+  sources: Schema.Record(Schema.String, Schema.Struct({ from: NullableIso, to: NullableIso }))
+})
+export type Wrapped = typeof Wrapped.Type
