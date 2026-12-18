@@ -176,7 +176,6 @@ export const WhoSaidItPage = Html.component({
       h.section.class("app-wsi").attrs({ "aria-busy": waiting ? "true" : "false", "aria-label": "Round" })
         .children(
           h.figure.key(`q-${round.id}`).class("app-wsi-quote").attr("data-state", model.answer === null ? undefined : model.pick === model.answer ? "right" : "wrong").children(
-            h.span.class("app-wsi-mark").attr("aria-hidden", "true").children("\u201C"),
             h.blockquote.class("app-wsi-text").children(round.text)
           ),
           h.div.key(`o-${round.id}`).class("app-wsi-options").attrs({ role: "group", "aria-label": "Who said it?" })
