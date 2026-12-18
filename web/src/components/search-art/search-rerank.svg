@@ -1,0 +1,150 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="512" height="512" role="img" aria-labelledby="flow-title" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <title id="flow-title">Searching and reranking messages</title>
+  <style>
+    /* One timeline keeps the lens, messages and their contents in sync.
+       Presentation attributes supply the still frame for reduced motion. */
+    @media (prefers-reduced-motion: no-preference) {
+      .flow-handle { transform-origin: 60px 60px }
+      .flow-stage *, .flow-dot { animation-duration: 6.4s; animation-fill-mode: both; animation-timing-function: cubic-bezier(.42,0,.42,1); animation-iteration-count: infinite }
+      .flow-camera { animation-name: flow-camera }
+      @keyframes flow-camera {
+        0%, 37.5% { transform: translate(114px,114px) scale(1); opacity: 1; animation-timing-function: cubic-bezier(.48,0,.27,1) }
+        50.469%, 85.938% { transform: translate(128px,128px) scale(1.62); opacity: 1 }
+        98.75%, 100% { transform: translate(114px,114px) scale(1); opacity: 1 }
+      }
+      .flow-lens { animation-name: flow-lens }
+      @keyframes flow-lens {
+        0%, 37.5% { transform: translate(114px,114px) scale(1); opacity: 1; animation-timing-function: cubic-bezier(.41,0,.52,1) }
+        47.5%, 88.438% { transform: translate(128px,128px) scale(1.37); opacity: 0 }
+        98.75%, 100% { transform: translate(114px,114px) scale(1); opacity: 1 }
+      }
+      .flow-handle { animation-name: flow-handle }
+      @keyframes flow-handle {
+        0%, 37.5% { transform: scale(1) }
+        45.469%, 90.625% { transform: scale(.18) }
+        98.75%, 100% { transform: scale(1) }
+      }
+      .flow-navy { animation-name: flow-navy }
+      @keyframes flow-navy {
+        0%, 38.438% { opacity: 0 }
+        49.063%, 85.938% { opacity: 1 }
+        95.937%, 100% { opacity: 0 }
+      }
+      .flow-left { animation-name: flow-left }
+      @keyframes flow-left {
+        0%, 15.75% { transform: translateX(14px) scale(0.92) }
+        26.25% { transform: translateX(5px) scale(1.18) }
+        37.5% { transform: translateX(13px) scale(0.96) }
+        56.406% { transform: translateX(13px) scale(0.96) }
+        66.719%, 68.906% { transform: translateX(36px) scale(0.64) }
+        79.219%, 100% { transform: translateX(14px) scale(0.92) }
+      }
+      .flow-right { animation-name: flow-right }
+      @keyframes flow-right {
+        0%, 15.75% { transform: translateX(13px) scale(0.96); opacity: 1 }
+        24% { transform: translateX(10px) scale(0.65); opacity: 0; animation-timing-function: steps(1,end) }
+        28.5% { transform: translateX(10px) scale(0.65); opacity: 0 }
+        37.5% { transform: translateX(14px) scale(0.92); opacity: 1 }
+        56.406% { transform: translateX(14px) scale(0.92) }
+        66.719%, 68.906% { transform: translateX(36px) scale(0.76) }
+        79.219%, 100% { transform: translateX(13px) scale(0.96) }
+      }
+      .flow-left-y { animation-name: flow-left-y }
+      @keyframes flow-left-y {
+        0%, 15.75% { transform: translateY(32px) }
+        26.25% { transform: translateY(0px) }
+        37.5% { transform: translateY(-25px) }
+        60.156% { transform: translateY(-25px) }
+        75.469%, 100% { transform: translateY(32px) }
+      }
+      .flow-right-y { animation-name: flow-right-y }
+      @keyframes flow-right-y {
+        0%, 15.75% { transform: translateY(-25px) }
+        24% { transform: translateY(-52px); animation-timing-function: steps(1,end) }
+        28.5% { transform: translateY(53px) }
+        37.5% { transform: translateY(32px) }
+        60.156% { transform: translateY(32px) }
+        75.469%, 100% { transform: translateY(-25px) }
+      }
+      .flow-left-ink { animation-name: flow-left-ink }
+      @keyframes flow-left-ink {
+        0%, 23.25% { opacity: 1 }
+        27% { opacity: 0 }
+        93.125% { opacity: 0 }
+        97.5%, 100% { opacity: 1 }
+      }
+      .flow-right-ink { animation-name: flow-right-ink }
+      @keyframes flow-right-ink {
+        0%, 24% { opacity: 0 }
+        26.25% { opacity: 1 }
+        93.125% { opacity: 1 }
+        97.5%, 100% { opacity: 0 }
+      }
+      .flow-left-line { animation-name: flow-left-line }
+      @keyframes flow-left-line {
+        0%, 24.75% { opacity: 0; transform: scale(.7) }
+        29.25% { opacity: 1; transform: scale(1) }
+        93.125% { opacity: 1; transform: scale(1) }
+        97.5%, 100% { opacity: 0; transform: scale(.7) }
+      }
+      .flow-right-line { animation-name: flow-right-line }
+      @keyframes flow-right-line {
+        0%, 24% { opacity: 1; transform: scale(1) }
+        26.25% { opacity: 0; transform: scale(.7) }
+        93.125% { opacity: 0; transform: scale(.7) }
+        97.5%, 100% { opacity: 1; transform: scale(1) }
+      }
+      .flow-dot { animation-name: flow-dot }
+      @keyframes flow-dot {
+        0% { transform: translateY(0) }
+        3.75% { transform: translateY(-3px) }
+        7.656% { transform: translateY(0) }
+        39.063% { transform: translateY(0) }
+        42.5% { transform: translateY(-3px) }
+        45.938%, 100% { transform: translateY(0) }
+      }
+      .flow-dot:nth-child(2) { animation-delay: .1s }
+      .flow-dot:nth-child(3) { animation-delay: .2s }
+    }
+  </style>
+  <defs>
+    <path id="flow-bubble" d="M-19-26h38a21 21 0 0 1 0 42v11L2 16h-21a21 21 0 0 1 0-42Z"/>
+    <!-- Cut the dots out of the solid layer so the pale fill shows through. -->
+    <mask id="flow-dots" maskUnits="userSpaceOnUse" x="-45" y="-32" width="90" height="65">
+      <rect x="-45" y="-32" width="90" height="65" fill="white"/>
+      <g fill="black">
+        <circle class="flow-dot" cx="-17" cy="-5" r="5.5"/>
+        <circle class="flow-dot" cy="-5" r="5.5"/>
+        <circle class="flow-dot" cx="17" cy="-5" r="5.5"/>
+      </g>
+    </mask>
+  </defs>
+  <g class="flow-stage">
+    <g class="flow-camera" color="var(--search-accent, #4263ed)" transform="translate(114 114)" opacity="1">
+      <g transform="scale(-1 1)">
+        <g class="flow-left-y" transform="translate(0 -25)">
+          <g class="flow-left" transform="translate(13 0) scale(0.96)">
+            <use class="flow-edge" href="#flow-bubble" stroke="currentColor" stroke-width="9" fill="currentColor" fill-opacity=".12"/>
+            <use class="flow-navy" href="#flow-bubble" stroke="var(--search-ink, #18213b)" stroke-width="9" opacity="0"/>
+            <use class="flow-left-ink" href="#flow-bubble" mask="url(#flow-dots)" fill="currentColor" opacity="0"/>
+            <path class="flow-left-line" d="M-16-5h32" stroke="currentColor" stroke-width="9" opacity="1"/>
+          </g>
+        </g>
+      </g>
+      <g>
+        <g class="flow-right-y" transform="translate(0 32)">
+          <g class="flow-right" transform="translate(14 0) scale(0.92)">
+            <use class="flow-edge" href="#flow-bubble" stroke="currentColor" stroke-width="9" fill="currentColor" fill-opacity=".12"/>
+            <use class="flow-navy" href="#flow-bubble" stroke="var(--search-ink, #18213b)" stroke-width="9" opacity="0"/>
+            <use class="flow-right-ink" href="#flow-bubble" mask="url(#flow-dots)" fill="currentColor" opacity="1"/>
+            <path class="flow-right-line" d="M-16-5h32" stroke="currentColor" stroke-width="9" opacity="0"/>
+          </g>
+        </g>
+      </g>
+    </g>
+    <g class="flow-lens" transform="translate(114 114)" stroke="var(--search-ink, #18213b)" stroke-width="12">
+      <circle r="84"/>
+      <path class="flow-handle" d="M60 60l53 53"/>
+    </g>
+  </g>
+</svg>

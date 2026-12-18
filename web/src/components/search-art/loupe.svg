@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="512" height="512" role="img" aria-labelledby="loupe-title" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="12">
+  <title id="loupe-title">Searching a message with a magnifying glass</title>
+  <style>
+    /* Two extra strokes extend the outline with round ends. The phase
+       offsets follow the lens where it crosses the right and bottom edges. */
+    .loupe-x, .loupe-y, .loupe-side, .loupe-base {
+      animation: loupe-across 3.2s cubic-bezier(.37,0,.63,1) infinite;
+    }
+    .loupe-side { animation-name: loupe-side; animation-delay: -1.12s }
+    .loupe-base { animation-name: loupe-base; animation-delay: -2.97s }
+    @keyframes loupe-side {
+      0%, 100% { transform: translateY(16px) }
+      50% { transform: translateY(-16px) }
+    }
+    @keyframes loupe-base {
+      0%, 100% { transform: translateX(14px) }
+      50% { transform: translateX(-14px) }
+    }
+    /* A quarter-cycle lead on the vertical axis keeps the lens in motion. */
+    .loupe-y { animation-name: loupe-down; animation-delay: -.8s }
+    @keyframes loupe-across {
+      0%, 100% { transform: translateX(10px) }
+      50% { transform: translateX(-15px) }
+    }
+    @keyframes loupe-down {
+      0%, 100% { transform: translateY(14px) }
+      50% { transform: translateY(-14px) }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .loupe-x, .loupe-y, .loupe-side, .loupe-base { animation: none }
+    }
+  </style>
+  <clipPath id="loupe-edges">
+    <rect x="184" y="74" width="32" height="60"/>
+    <rect x="86" y="166" width="46" height="24"/>
+  </clipPath>
+  <!-- Override the two color variables when embedding the SVG inline. -->
+  <g stroke="var(--search-ink, #18213b)">
+    <path d="M200 80V66a26 26 0 0 0-26-26H56a26 26 0 0 0-26 26v86a26 26 0 0 0 22 26v32l36-32h1"/>
+    <g clip-path="url(#loupe-edges)">
+      <path class="loupe-side" d="M200 52v52"/>
+      <path class="loupe-base" d="M60 178h43"/>
+    </g>
+    <path d="M66 80h65m-65 35h25"/>
+  </g>
+  <g class="loupe-x" stroke="var(--search-accent, #4263ed)">
+    <g class="loupe-y">
+      <circle cx="164" cy="154" r="43" fill="var(--search-accent, #4263ed)" fill-opacity=".14"/>
+      <path d="M195 185l32 32"/>
+      <path d="M141 150a24 24 0 0 1 19-19" stroke-width="9"/>
+    </g>
+  </g>
+</svg>

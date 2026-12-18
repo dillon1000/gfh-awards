@@ -21,6 +21,7 @@ export const revealText = (reveal: string | null | undefined) =>
 const pointsLabel = (award: Award, s: Standing) =>
   award.method === "plurality" || award.method === "approval" ? plural(s.votes, "vote")
   : award.method === "ranked" && rankedModeOf(award) === "irv" ? plural(s.votes, "first choice", "first choices")
+  : award.method === "star" ? plural(s.points, "star")
   : `${count(s.points)} pts`
 
 /** Ranked standings as bars, the winner marked. */
@@ -182,6 +183,60 @@ export const RoundsStepper = Html.component({
   }
 })
 
+/** STAR: the star totals that picked the finalists, then the runoff between them. */
+const StarResults = <M>(h: Html.H<M>, r: VisibleResults) => {
+  const [scoring, runoff] = r.rounds
+  if (scoring === undefined) return h.div.class("app-results-stack")
+  const byId = new Map(r.standings.map((s) => [s.nominee_id, subjectOf(s)]))
+  const who = (id: string) => {
+    const subject = byId.get(id)
+    return subject === undefined ? id : SubjectView(h, subject, { size: 20, compact: true })
+  }
+  const stars = scoring.tallies.reduce((a, t) => a + t.points, 0)
+  const voters = runoff === undefined ? 0 : runoff.tallies.reduce((a, t) => a + t.points, 0)
+  return h.div.class("app-results-stack").children(
+    h.section.class("app-star-step").children(
+      h.h3.class("app-star-title").children("Stars"),
+      h.p.class("app-star-note").children(runoff === undefined ? "Only one nominee got stars." : "The two with the most stars go to the runoff."),
+      BarList(h, {
+        rows: scoring.tallies.map((t) => {
+          const out = scoring.eliminated.includes(t.nominee_id)
+          return {
+            key: t.nominee_id,
+            label: h.span.class("app-standing").children(who(t.nominee_id), runoff !== undefined && !out && h.span.class("app-star-tag").children("Finalist")),
+            value: t.points,
+            display: percent(t.points / Math.max(1, stars)),
+            detail: plural(t.points, "star"),
+            muted: out,
+            highlight: false
+          }
+        })
+      })
+    ),
+    runoff !== undefined && h.section.class("app-star-step").children(
+      h.h3.class("app-star-title").children("Runoff"),
+      h.p.class("app-star-note").children(
+        "Each ballot backs the finalist it gave more stars.",
+        (runoff.no_preference ?? 0) > 0 ? ` ${plural(runoff.no_preference ?? 0, "vote")} gave both the same stars, so they sit this one out.` : ""
+      ),
+      BarList(h, {
+        rows: runoff.tallies.map((t) => ({
+          key: t.nominee_id,
+          label: h.span.class("app-standing").children(
+            r.winners.includes(t.nominee_id) ? Icon(h, "trophy", { size: 13, weight: "fill" }) : null,
+            who(t.nominee_id)
+          ),
+          value: t.points,
+          display: percent(t.points / Math.max(1, voters)),
+          detail: plural(t.points, "vote"),
+          muted: runoff.eliminated.includes(t.nominee_id),
+          highlight: r.winners.includes(t.nominee_id)
+        }))
+      })
+    )
+  )
+}
+
 /** An award's results in the shape its method needs. */
 export const ResultsView = <M>(h: Html.H<M>, award: Award, results: Results) => {
   if (!results.visible) {
@@ -199,6 +254,8 @@ export const ResultsView = <M>(h: Html.H<M>, award: Award, results: Results) => 
         return TierResults(h, award, results)
       case "text":
         return Answers(h, results)
+      case "star":
+        return StarResults(h, results)
       case "ranked":
         return rankedModeOf(award) === "irv" && results.rounds.length > 0
           ? h.div.class("app-results-stack").children(

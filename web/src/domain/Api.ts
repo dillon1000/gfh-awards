@@ -90,7 +90,7 @@ export const Season = Schema.Struct({
 })
 export type Season = typeof Season.Type
 
-export const Method = Schema.Literals(["plurality", "ranked", "approval", "score", "tier", "text"])
+export const Method = Schema.Literals(["plurality", "star", "ranked", "approval", "score", "tier", "text"])
 export type Method = typeof Method.Type
 
 export const NomineeSource = Schema.Literals(["any_member", "nominations", "fixed", "open"])
@@ -195,9 +195,16 @@ export const MessageSearchResult = Schema.Struct({
   offset: Schema.Number,
   page_size: Schema.Number,
   indexing: Schema.Boolean,
-  retry_after: Schema.NullOr(Schema.Number)
+  retry_after: Schema.NullOr(Schema.Number),
+  rerank: Schema.Boolean
 })
 export type MessageSearchResult = typeof MessageSearchResult.Type
+
+/** A page of search results in order of how well each answers the search, best first. */
+export const MessageRerank = Schema.Struct({
+  order: Schema.Array(Schema.Struct({ id: Schema.String, score: Schema.NullOr(Schema.Number) }))
+})
+export type MessageRerank = typeof MessageRerank.Type
 
 export const MessageChannel = Schema.Struct({
   id: Schema.String,
@@ -360,7 +367,8 @@ export type Standing = typeof Standing.Type
 export const Round = Schema.Struct({
   round: Schema.Number,
   tallies: Schema.Array(Schema.Struct({ nominee_id: Schema.String, points: Schema.Number })),
-  eliminated: Schema.Array(Schema.String)
+  eliminated: Schema.Array(Schema.String),
+  no_preference: opt(Schema.Number)
 })
 export type Round = typeof Round.Type
 

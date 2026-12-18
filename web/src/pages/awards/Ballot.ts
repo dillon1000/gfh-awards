@@ -95,6 +95,7 @@ const choicesOf = (award: Award, draft: Draft): ReadonlyArray<Choice> => {
       return draft.picks.map((id) => choiceFor(id, {}))
     case "ranked":
       return draft.picks.map((id, i) => choiceFor(id, { rank: i + 1 }))
+    case "star":
     case "score":
       return Object.entries(draft.scores).map(([id, score]) => choiceFor(id, { score }))
     case "tier":
@@ -113,6 +114,8 @@ const problemOf = (award: Award, draft: Draft): string | null => {
     case "approval":
     case "ranked":
       return n === 0 ? "Pick at least one." : n > award.max_choices ? `Pick up to ${award.max_choices}.` : null
+    case "star":
+      return choicesOf(award, draft).some((c) => (c.score ?? 0) > 0) ? null : "Give at least one nominee a star."
     case "score":
       return n === 0 ? "Score at least one nominee." : null
     case "tier":
@@ -447,6 +450,7 @@ export const Ballot = Html.component({
       )
     }
 
+    const star = award.method === "star"
     const scores = () =>
       h.ul.class("app-score-list").children(
         items.map((item) => {
@@ -456,12 +460,12 @@ export const Ballot = Html.component({
             item.disabled !== null
               ? h.span.class("app-pick-why").children(item.disabled)
               : h.span.class("app-score-pills").attrs({ role: "radiogroup", "aria-label": `Score for ${subjectName(item.subject)}` }).children(
-                Array.from({ length: award.score_max }, (_, i) => i + 1).map((score) =>
+                Array.from({ length: award.score_max + (star ? 1 : 0) }, (_, i) => i + (star ? 0 : 1)).map((score) =>
                   h.button.key(String(score)).class("app-score-pill").attrs({
                     type: "button",
                     role: "radio",
                     "aria-checked": current === score ? "true" : "false",
-                    "data-filled": current !== null && score <= current ? "" : undefined
+                    "data-filled": current !== null && score > 0 && score <= current ? "" : undefined
                   }).on("click", BallotMessage.Scored({ id: item.id, score })).children(String(score))
                 ),
                 IconButton(h, { label: "Clear score", size: "sm" }).attr("disabled", current === null ? "" : undefined)
@@ -608,6 +612,7 @@ export const Ballot = Html.component({
           return pickGrid(true)
         case "ranked":
           return ranked()
+        case "star":
         case "score":
           return scores()
         case "tier":

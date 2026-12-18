@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="512" height="512" role="img" aria-labelledby="rank-title" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <title id="rank-title">Reranking the messages</title>
+  <style>
+    /* One timeline keeps the lens, messages and their contents in sync.
+       Presentation attributes supply the still frame for reduced motion. */
+    @media (prefers-reduced-motion: no-preference) {
+      .rank-stage *, .rank-dot { animation-duration: 4.8s; animation-fill-mode: both; animation-timing-function: cubic-bezier(.42,0,.42,1); animation-iteration-count: infinite }
+      .rank-left { animation-name: rank-left }
+      @keyframes rank-left {
+        0%, 9.583% { transform: translateX(13px) scale(0.96) }
+        23.333%, 26.25% { transform: translateX(36px) scale(0.64) }
+        40% { transform: translateX(14px) scale(0.92) }
+        59.583% { transform: translateX(14px) scale(0.92) }
+        73.333%, 76.25% { transform: translateX(36px) scale(0.76) }
+        90%, 100% { transform: translateX(13px) scale(0.96) }
+      }
+      .rank-right { animation-name: rank-right }
+      @keyframes rank-right {
+        0%, 9.583% { transform: translateX(14px) scale(0.92) }
+        23.333%, 26.25% { transform: translateX(36px) scale(0.76) }
+        40% { transform: translateX(13px) scale(0.96) }
+        59.583% { transform: translateX(13px) scale(0.96) }
+        73.333%, 76.25% { transform: translateX(36px) scale(0.64) }
+        90%, 100% { transform: translateX(14px) scale(0.92) }
+      }
+      .rank-left-y { animation-name: rank-left-y }
+      @keyframes rank-left-y {
+        0%, 14.583% { transform: translateY(-25px) }
+        35% { transform: translateY(32px) }
+        64.583% { transform: translateY(32px) }
+        85%, 100% { transform: translateY(-25px) }
+      }
+      .rank-right-y { animation-name: rank-right-y }
+      @keyframes rank-right-y {
+        0%, 14.583% { transform: translateY(32px) }
+        35% { transform: translateY(-25px) }
+        64.583% { transform: translateY(-25px) }
+        85%, 100% { transform: translateY(32px) }
+      }
+      .rank-left-ink { animation-name: rank-left-ink }
+      @keyframes rank-left-ink {
+        0% { opacity: 0 }
+        43.542% { opacity: 0 }
+        49.375% { opacity: 1 }
+        93.542% { opacity: 1 }
+        99.375%, 100% { opacity: 0 }
+      }
+      .rank-right-ink { animation-name: rank-right-ink }
+      @keyframes rank-right-ink {
+        0% { opacity: 1 }
+        43.542% { opacity: 1 }
+        49.375% { opacity: 0 }
+        93.542% { opacity: 0 }
+        99.375%, 100% { opacity: 1 }
+      }
+      .rank-left-line { animation-name: rank-left-line }
+      @keyframes rank-left-line {
+        0% { opacity: 1; transform: scale(1) }
+        43.542% { opacity: 1; transform: scale(1) }
+        49.375% { opacity: 0; transform: scale(.7) }
+        93.542% { opacity: 0; transform: scale(.7) }
+        99.375%, 100% { opacity: 1; transform: scale(1) }
+      }
+      .rank-right-line { animation-name: rank-right-line }
+      @keyframes rank-right-line {
+        0% { opacity: 0; transform: scale(.7) }
+        43.542% { opacity: 0; transform: scale(.7) }
+        49.375% { opacity: 1; transform: scale(1) }
+        93.542% { opacity: 1; transform: scale(1) }
+        99.375%, 100% { opacity: 0; transform: scale(.7) }
+      }
+    }
+  </style>
+  <defs>
+    <path id="rank-bubble" d="M-19-26h38a21 21 0 0 1 0 42v11L2 16h-21a21 21 0 0 1 0-42Z"/>
+    <!-- Cut the dots out of the solid layer so the pale fill shows through. -->
+    <mask id="rank-dots" maskUnits="userSpaceOnUse" x="-45" y="-32" width="90" height="65">
+      <rect x="-45" y="-32" width="90" height="65" fill="white"/>
+      <g fill="black">
+        <circle class="rank-dot" cx="-17" cy="-5" r="5.5"/>
+        <circle class="rank-dot" cy="-5" r="5.5"/>
+        <circle class="rank-dot" cx="17" cy="-5" r="5.5"/>
+      </g>
+    </mask>
+  </defs>
+  <g class="rank-stage">
+    <g class="rank-camera" color="var(--search-accent, #4263ed)" transform="translate(128 128) scale(1.62)" opacity="1">
+      <g transform="scale(-1 1)">
+        <g class="rank-left-y" transform="translate(0 -25)">
+          <g class="rank-left" transform="translate(13 0) scale(0.96)">
+            <use class="rank-edge" href="#rank-bubble" stroke="currentColor" stroke-width="9" fill="currentColor" fill-opacity=".12"/>
+            <use class="rank-navy" href="#rank-bubble" stroke="var(--search-ink, #18213b)" stroke-width="9" opacity="1"/>
+            <use class="rank-left-ink" href="#rank-bubble" mask="url(#rank-dots)" fill="currentColor" opacity="0"/>
+            <path class="rank-left-line" d="M-16-5h32" stroke="currentColor" stroke-width="9" opacity="1"/>
+          </g>
+        </g>
+      </g>
+      <g>
+        <g class="rank-right-y" transform="translate(0 32)">
+          <g class="rank-right" transform="translate(14 0) scale(0.92)">
+            <use class="rank-edge" href="#rank-bubble" stroke="currentColor" stroke-width="9" fill="currentColor" fill-opacity=".12"/>
+            <use class="rank-navy" href="#rank-bubble" stroke="var(--search-ink, #18213b)" stroke-width="9" opacity="1"/>
+            <use class="rank-right-ink" href="#rank-bubble" mask="url(#rank-dots)" fill="currentColor" opacity="1"/>
+            <path class="rank-right-line" d="M-16-5h32" stroke="currentColor" stroke-width="9" opacity="0"/>
+          </g>
+        </g>
+      </g>
+    </g>
+
+  </g>
+</svg>

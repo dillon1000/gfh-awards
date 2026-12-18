@@ -33,3 +33,4 @@ config :phoenix,
 config :awards, Oban, testing: :manual
 
 config :awards, :discord, http_options: [plug: {Req.Test, Awards.Discord}]
+config :awards, :rerank, http_options: [plug: {Req.Test, Awards.Rerank}]

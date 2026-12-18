@@ -5,7 +5,7 @@ import { Dialog as KitDialog } from "effect/ui/kit"
 import { Icon } from "../../ui/Icon.ts"
 import "./rcv.css"
 
-const VIDEO = { av1: "/images/ranked-choice.mp4", h264: "/images/ranked-choice-1080.mp4", poster: "/images/ranked-choice-poster.webp" }
+const VIDEO = { av1: "/images/star-voting.mp4", h264: "/images/star-voting-1080.mp4", poster: "/images/star-voting-poster.webp" }
 const LENGTH = 16
 const RATES = [1, 1.5, 2, 0.5] as const
 const shortcuts = new Set(["k", "K", "f", "F", "j", "J", "l", "L"])
@@ -20,7 +20,7 @@ type FullscreenVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void }
 
 /** Drives the lightbox's video from the model and reports what it's doing. */
 const Player = Mount.makeStream(
-  "RcvPlayer",
+  "StarPlayer",
   {
     args: {
       playing: Schema.Boolean,
@@ -107,9 +107,9 @@ const RcvMessage = UiSchema.TaggedEnum({
   ChangedFullscreen: { on: Schema.Boolean }
 })
 
-/** The ranked choice explainer: how a count works, and the video in a lightbox with its own controls. */
-export const RankedChoiceExplainer = Html.component({
-  name: "RankedChoiceExplainer",
+/** The STAR voting explainer: how a count works, and the video in a lightbox with its own controls. */
+export const StarExplainer = Html.component({
+  name: "StarExplainer",
   props: Schema.Struct({}),
   model: Schema.Struct({
     open: Schema.Boolean,
@@ -185,7 +185,7 @@ export const RankedChoiceExplainer = Html.component({
     const playLabel = model.ended ? "Replay" : model.playing ? "Pause" : "Play"
     const playIcon = model.ended ? "arrow-counter-clockwise" : model.playing ? "pause" : "play"
     return h.div.class("app-rcv").children(
-      h.button.class("app-rcv-thumb").attrs({ type: "button", "aria-label": "Play the ranked choice voting video" })
+      h.button.class("app-rcv-thumb").attrs({ type: "button", "aria-label": "Play the STAR voting video" })
         .on("click", RcvMessage.ClickedThumbnail())
         .children(
           h.img.attrs({ src: VIDEO.poster, alt: "", width: "1280", height: "720", loading: "lazy", decoding: "async" }),
@@ -193,12 +193,12 @@ export const RankedChoiceExplainer = Html.component({
           h.span.class("app-rcv-thumb-time").children(clock(LENGTH))
         ),
       h.ol.class("app-rcv-steps").children(
-        h.li("Rank the nominees in the order you like them. You don't have to rank everyone."),
-        h.li("Everyone's first choice is counted. A nominee with more than half the votes wins."),
-        h.li("If nobody has a majority, last place is knocked out. Their voters' ballots move to the next choice still in the race."),
-        h.li("That repeats until someone has more than half.")
+        h.li("Give each nominee 0 to 5 stars. Anyone you leave blank gets 0."),
+        h.li("Everyone's stars are added up. The two nominees with the most go to a runoff."),
+        h.li("In the runoff, your ballot counts for whichever of the two you gave more stars. Equal stars means no preference."),
+        h.li("Whoever more voters preferred wins. A tied runoff goes to the higher star total.")
       ),
-      h.p.class("app-rcv-note").children("Ranking more people never hurts your first choice. Your vote only moves on once your favourite is out."),
+      h.p.class("app-rcv-note").children("Give your favourite more stars than anyone else, so your ballot backs them if they make the runoff."),
       KitDialog(h, {
         key: "rcv-lightbox",
         props: { open: model.open },
@@ -216,7 +216,7 @@ export const RankedChoiceExplainer = Html.component({
                   .on("keydown", ({ key }) => (shortcuts.has(key) ? RcvMessage.PressedKey({ key }) : undefined))
                   .children(
                   h.header.class("app-lightbox-head").children(
-                    dialog.title(h.h2.class("app-lightbox-title")).children("How ranked choice voting works"),
+                    dialog.title(h.h2.class("app-lightbox-title")).children("How STAR voting works"),
                     dialog.close(h.button.class("app-lightbox-close").attrs({ type: "button", "aria-label": "Close video" }))
                       .children(Icon(h, "x", { size: 18, weight: "bold" }))
                   ),

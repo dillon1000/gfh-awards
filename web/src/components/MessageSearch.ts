@@ -1,5 +1,5 @@
-import { ListMessageChannels, SearchMessages } from "#api/queries"
-import { DiscordMessage, EMPTY_FILTERS, Member, MessageFilters } from "#domain/Api"
+import { ListMessageChannels, RerankMessages, SearchMessages } from "#api/queries"
+import { DiscordMessage, EMPTY_FILTERS, Member, MessageFilters, type MessageSearchResult } from "#domain/Api"
 import { Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { UiSchema } from "effect/ui"
@@ -12,9 +12,10 @@ import { Icon, type IconName } from "../ui/Icon.ts"
 import { Segmented } from "../ui/Segmented.ts"
 import { Switch } from "../ui/Switch.ts"
 import { ChannelPicker } from "./ChannelPicker.ts"
-import { describeFailure } from "./common.ts"
+import { apiError, describeFailure } from "./common.ts"
 import { MessageCard } from "./DiscordMessage.ts"
 import { PeoplePicker } from "./PeoplePicker.ts"
+import { type ArtPhase, SearchArt } from "./SearchArt.ts"
 import "./message-search.css"
 
 const TextField = Schema.Literals(["link_hostname", "attachment_extension", "attachment_filename", "embed_provider", "slop", "after", "before"])
@@ -72,13 +73,32 @@ const MessageSearchMessage = UiSchema.TaggedEnum({
   Paged: { by: Schema.Number },
   Retried: {},
   ClickedPick: { id: Schema.String },
-  RequestedClose: {}
+  RequestedClose: {},
+  ArtSettled: { run: Schema.Number }
 })
 
 export const MessageSearchEvents = UiSchema.TaggedEnum({
   Picked: { message: DiscordMessage },
   Closed: {}
 })
+
+/** Best match searches with words get reordered by meaning, when the server has a reranker. */
+const wantsRerank = (f: MessageFilters, result: MessageSearchResult) =>
+  result.rerank && f.sort === "relevance" && f.content.trim() !== "" && result.messages.length > 1
+
+const LOADING: ReadonlySet<ArtPhase> = new Set(["search", "page", "retry", "rerank"])
+
+const CAPTIONS: Record<ArtPhase, string> = {
+  search: "Searching messages",
+  page: "Turning the page",
+  retry: "Searching again",
+  rerank: "Finding the best matches",
+  done: "Searching messages",
+  "search-blocked": "Discord asked us to slow down",
+  "search-failed": "Search didn't work",
+  "rerank-blocked": "Too many searches to sort right now",
+  "rerank-failed": "Couldn't sort by best match"
+}
 
 const isoDay = (d: Date) => d.toISOString().slice(0, 10)
 
@@ -114,7 +134,11 @@ export const MessageSearch = Html.component({
     replied: Schema.Array(Member),
     offset: Schema.Number,
     attempt: Schema.Number,
-    showFilters: Schema.Boolean
+    showFilters: Schema.Boolean,
+    sortPicked: Schema.Boolean,
+    cause: Schema.Literals(["search", "page", "retry"]),
+    run: Schema.Number,
+    released: Schema.Boolean
   }),
   message: MessageSearchMessage,
   events: MessageSearchEvents,
@@ -122,7 +146,17 @@ export const MessageSearch = Html.component({
     results: {
       query: SearchMessages,
       debounce: "350 millis",
+      dropPrevious: true,
       args: ({ props, model }) => (props.open ? { filters: model.filters, offset: model.offset, attempt: model.attempt } : undefined)
+    },
+    ranked: {
+      query: RerankMessages,
+      dropPrevious: true,
+      args: ({ props, model, queries }) => {
+        const results = queries.results
+        if (!props.open || !AsyncResult.isSuccess(results) || results.waiting) return undefined
+        return wantsRerank(model.filters, results.value) ? { query: model.filters.content.trim(), messages: results.value.messages } : undefined
+      }
     },
     channels: { query: ListMessageChannels, args: ({ props }) => (props.open ? {} : undefined) }
   },
@@ -135,22 +169,31 @@ export const MessageSearch = Html.component({
     replied: [],
     offset: 0,
     attempt: 0,
-    showFilters: false
+    showFilters: false,
+    sortPicked: false,
+    cause: "search",
+    run: 0,
+    released: false
   }),
   update: ($, message) => {
     const f = $.model.filters
-    const set = (next: Partial<MessageFilters>) => $.evolve({ filters: { ...f, ...next }, offset: 0 })
+    const restart = { run: $.model.run + 1, released: false }
+    const set = (next: Partial<MessageFilters>) => $.evolve({ filters: { ...f, ...next }, offset: 0, cause: "search", ...restart })
     return MessageSearchMessage.match(message, {
-      TypedContent: ({ text }) => set({ content: text }),
+      TypedContent: ({ text }) => {
+        if ($.model.sortPicked) return set({ content: text })
+        const typed = text.trim() !== ""
+        return set({ content: text, sort: typed ? "relevance" : f.sort === "relevance" ? "newest" : f.sort })
+      },
       ToggledFilters: () => $.evolve({ showFilters: !$.model.showFilters }),
-      PickedSort: ({ sort }) => set({ sort }),
+      PickedSort: ({ sort }) => $.evolve({ filters: { ...f, sort }, offset: 0, cause: "search", sortPicked: true, ...restart }),
       ChangedPeople: ({ which, members }) => {
         const ids = members.map((m) => m.id)
         return which === "from"
-          ? $.evolve({ from: members, filters: { ...f, author_id: ids }, offset: 0 })
+          ? $.evolve({ from: members, filters: { ...f, author_id: ids }, offset: 0, cause: "search", ...restart })
           : which === "mentions"
-          ? $.evolve({ mentions: members, filters: { ...f, mentions: ids }, offset: 0 })
-          : $.evolve({ replied: members, filters: { ...f, replied_to_user_id: ids }, offset: 0 })
+          ? $.evolve({ mentions: members, filters: { ...f, mentions: ids }, offset: 0, cause: "search", ...restart })
+          : $.evolve({ replied: members, filters: { ...f, replied_to_user_id: ids }, offset: 0, cause: "search", ...restart })
       },
       ChangedChannels: ({ ids }) => set({ channel_id: ids }),
       CycledChip: ({ group, value, tri }) => {
@@ -168,15 +211,16 @@ export const MessageSearch = Html.component({
       PickedEveryone: ({ value }) => set({ mention_everyone: value }),
       ToggledNsfw: ({ on }) => set({ include_nsfw: on }),
       ClearedFilters: () =>
-        $.evolve({ filters: { ...EMPTY_FILTERS, content: f.content, sort: f.sort }, from: [], mentions: [], replied: [], offset: 0 }),
-      Paged: ({ by }) => $.evolve({ offset: Math.max(0, Math.min(9975, $.model.offset + by)) }),
-      Retried: () => $.evolve({ attempt: $.model.attempt + 1 }),
+        $.evolve({ filters: { ...EMPTY_FILTERS, content: f.content, sort: f.sort }, from: [], mentions: [], replied: [], offset: 0, cause: "search", ...restart }),
+      Paged: ({ by }) => $.evolve({ offset: Math.max(0, Math.min(9975, $.model.offset + by)), cause: "page", ...restart }),
+      Retried: () => $.evolve({ attempt: $.model.attempt + 1, cause: "retry", ...restart }),
       ClickedPick: ({ id }) => {
         const results = AsyncResult.isSuccess($.queries.results) ? $.queries.results.value.messages : []
         const picked = results.find((m) => m.id === id)
         return picked === undefined ? $.model : $.emit(MessageSearchEvents.Picked({ message: picked }))
       },
-      RequestedClose: () => $.emit(MessageSearchEvents.Closed())
+      RequestedClose: () => $.emit(MessageSearchEvents.Closed()),
+      ArtSettled: ({ run }) => (run === $.model.run ? $.evolve({ released: true }) : $.model)
     })
   },
   view: (h, model) => {
@@ -302,13 +346,39 @@ export const MessageSearch = Html.component({
         )
       )
 
-    const searching = h.div.class("app-ms-searching").attrs({ role: "status", "aria-live": "polite" }).children(
-      h.img.class("app-ms-searching-art").attrs({ src: "/images/searching-messages.svg", alt: "", width: "120", height: "120" }),
-      h.span("Searching messages")
+    const ranked = h.queries.ranked
+    const rerankWanted = AsyncResult.isSuccess(results) && !results.waiting && wantsRerank(f, results.value)
+    const order = rerankWanted && AsyncResult.isSuccess(ranked) && !ranked.waiting &&
+        ranked.value.order.every((o) => results.value.messages.some((m) => m.id === o.id))
+      ? ranked.value.order
+      : null
+    const rerankError = rerankWanted && AsyncResult.isFailure(ranked) && !ranked.waiting ? apiError(ranked) : null
+
+    const phase: ArtPhase = AsyncResult.isInitial(results) || results.waiting
+      ? model.cause
+      : AsyncResult.isFailure(results)
+      ? apiError(results)?.status === 429 ? "search-blocked" : "search-failed"
+      : !rerankWanted || order !== null
+      ? "done"
+      : rerankError !== null
+      ? rerankError.status === 429 ? "rerank-blocked" : "rerank-failed"
+      : "rerank"
+
+    const art = h.div.key("art").class("app-ms-searching").attrs({ role: "status", "aria-live": "polite" }).children(
+      SearchArt(h).class("app-ms-searching-art").phase(phase).run(model.run)
+        .on("settled", ({ run }) => MessageSearchMessage.ArtSettled({ run })),
+      h.span(phase === "done" ? CAPTIONS[order !== null ? "rerank" : model.cause] : CAPTIONS[phase])
     )
 
-    const list = AsyncResult.isInitial(results) || results.waiting ? searching : AsyncResult.match(results, {
-      onInitial: () => searching,
+    const ordered = (messages: ReadonlyArray<DiscordMessage>) => {
+      if (order === null) return messages
+      const rank = new Map(order.map((o, i) => [o.id, i]))
+      return [...messages].sort((a, b) => (rank.get(a.id) ?? order.length) - (rank.get(b.id) ?? order.length))
+    }
+
+    const loading = LOADING.has(phase) || !model.released
+    const body = loading ? false : AsyncResult.match(results, {
+      onInitial: () => false as const,
       onFailure: () =>
         h.div.class("app-ms-note", "app-ms-error").children(
           Icon(h, "warning-circle", { size: 16 }),
@@ -322,8 +392,16 @@ export const MessageSearch = Html.component({
           h.div.class("app-ms-summary").children(
             h.span.class("app-count").children(
               value.total === 0 ? "No messages" : `${count(value.total)} message${value.total === 1 ? "" : "s"}`
-            )
+            ),
+            order !== null && h.span.class("app-ms-ranked").children(Icon(h, "sparkle", { size: 13 }), "Sorted by best match")
           ),
+          rerankError !== null &&
+            h.div.class("app-ms-note").children(
+              Icon(h, "warning-circle", { size: 16 }),
+              h.span(rerankError.status === 429
+                ? "Too many searches to sort by meaning right now, so these are in Discord's order."
+                : "Couldn't sort these by meaning, so they're in Discord's order.")
+            ),
           value.indexing &&
             h.div.class("app-ms-note").children(
               Icon(h, "hourglass", { size: 16 }),
@@ -335,7 +413,7 @@ export const MessageSearch = Html.component({
           value.messages.length === 0 && !value.indexing &&
             h.div.class("app-ms-note").children(Icon(h, "magnifying-glass", { size: 16 }), h.span("Nothing matches. Try fewer filters or other words.")),
           h.ul.class("app-ms-list").children(
-            value.messages.map((m: DiscordMessage) => {
+            ordered(value.messages).map((m: DiscordMessage) => {
               const mine = h.props.blockedAuthor !== null && m.author.id === h.props.blockedAuthor
               const taken = marked.has(m.id)
               return h.li.key(m.id).class("app-ms-item").attr("data-muted", mine || taken ? "" : undefined).children(
@@ -385,7 +463,8 @@ export const MessageSearch = Html.component({
             onChange: (sort) => MessageSearchMessage.PickedSort({ sort })
           }),
           filters,
-          list
+          (loading || phase === "search-blocked" || phase === "search-failed") && art,
+          body
         )
       ]
     })

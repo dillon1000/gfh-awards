@@ -176,7 +176,7 @@ const ids = (from: number, n: number) => humans.slice(from, from + n).map((m) =>
 export const awards: Array<Award> = [
   award(3, { slug: "funniest", title: "Funniest Member", emoji: "😂", method: "plurality", description: "Who made you laugh the hardest this year? Think voice chat, memes, and *that one message*." }),
   award(3, { slug: "most-wholesome", title: "Most Wholesome", emoji: "🥹", method: "approval", max_choices: 3, nominee_source: "any_member", description: "The people who make the server a nicer place. Pick up to three." }),
-  award(3, { slug: "server-mvp", title: "Server MVP", emoji: "👑", method: "ranked", ranked_mode: "irv", max_choices: 4, description: "The one person this place couldn't do without. Ranked with instant runoff." }),
+  award(3, { slug: "server-mvp", title: "Server MVP", emoji: "👑", method: "star", score_max: 5, description: "The one person this place couldn't do without. Voted with STAR." }),
   award(3, { slug: "best-gamer", title: "Best Gamer", emoji: "🎮", method: "ranked", ranked_mode: "borda", max_choices: 4, nominee_source: "fixed", fixed: ids(6, 6), description: "Clutch plays, cracked aim, and zero rage quits. Ranked with Borda points." }),
   award(3, { slug: "best-vibes", title: "Best Vibes", emoji: "✨", method: "score", score_max: 5, nominee_source: "fixed", fixed: ids(12, 6), description: "Score each nominee's vibes from 1 to 5." }),
   award(3, { slug: "best-moment", title: "Best moment", emoji: "🎬", method: "tier", nominee_type: "entry", nominee_source: "open", fixed: moments.map(entryId), description: "Rank the year's moments into tiers. Missing one? Add your own." }),
@@ -262,6 +262,7 @@ for (const a of awards.filter((x) => x.season_id === 3 || x.season_id === 2)) {
       case "approval": choices = favoured(pool).slice(0, 1 + Math.floor(rand() * a.max_choices)).map((id) => c(id)); break
       case "ranked": choices = favoured(pool).slice(0, 2 + Math.floor(rand() * (a.max_choices - 1))).map((id, i) => c(id, { rank: i + 1 })); break
       case "score": choices = pool.map((id, i) => c(id, { score: Math.max(1, Math.min(a.score_max, Math.round(a.score_max - i * 0.5 + (rand() - 0.5) * 3))) })); break
+      case "star": choices = pool.map((id, i) => c(id, { score: Math.max(0, Math.min(a.score_max, Math.round(a.score_max - i * 0.8 + (rand() - 0.5) * 3))) })); break
       case "tier": choices = pool.map((id, i) => c(id, { tier: a.tiers[Math.max(0, Math.min(a.tiers.length - 1, Math.round(i * 0.7 + (rand() - 0.3) * 2.5)))]!.key })).filter(() => rand() < 0.9); break
       case "text": choices = shuffle(quotes).slice(0, 1 + Math.floor(rand() * a.max_choices)).map((text) => c(null, { text })); break
     }

@@ -19,7 +19,7 @@ import { TimeAgo } from "../../ui/TimeAgo.ts"
 import "./award.css"
 import { Ballot } from "./Ballot.ts"
 import { NominatePanel } from "./Nominate.ts"
-import { RankedChoiceExplainer } from "./RankedChoiceExplainer.ts"
+import { StarExplainer } from "./StarExplainer.ts"
 import { ResultsView, revealText } from "./Results.ts"
 import { readableOn } from "./tierColor.ts"
 
@@ -88,6 +88,7 @@ const Facts = <M>(h: Html.H<M>, award: Award) =>
     (award.method === "approval" || award.method === "ranked" || award.method === "text") &&
       h.div.children(h.dt(award.method === "text" ? "Answers" : "Picks"), h.dd(`Up to ${award.max_choices}`)),
     award.method === "score" && h.div.children(h.dt("Scale"), h.dd(`1 to ${award.score_max}`)),
+    award.method === "star" && h.div.children(h.dt("Stars"), h.dd(`0 to ${award.score_max}, then a runoff`)),
     award.method === "text" && h.div.children(h.dt("Length"), h.dd(`${textMaxOf(award)} characters`)),
     award.method !== "text" &&
       h.div.children(h.dt("Nominees"), h.dd(nomineeTypeOf(award) === "message" ? "Discord messages" : nomineeTypeOf(award) === "entry" ? "Write-ins" : nomineeTypeOf(award) === "mixed" ? "Members and write-ins" : "Members")),
@@ -246,8 +247,8 @@ export const AwardPage = Html.component({
               award.description !== null && award.description !== "" &&
                 Box(h, { title: "About" }).children(h.div.class("app-box-pad").children(Markdown(h, award.description))),
               Box(h, { title: "How it works" }).children(h.div.class("app-box-pad").children(Facts(h, award))),
-              award.method === "ranked" && rankedModeOf(award) === "irv" &&
-                Box(h, { title: "How does ranked choice voting work?" }).children(RankedChoiceExplainer(h, { key: "rcv", props: {} })),
+              award.method === "star" &&
+                Box(h, { title: "How does STAR voting work?" }).children(StarExplainer(h, { key: "star", props: {} })),
               rules.length > 0 &&
                 Box(h, { title: "Rules", description: "Checked when you vote or nominate." }).children(RuleList(h, rules))
             )

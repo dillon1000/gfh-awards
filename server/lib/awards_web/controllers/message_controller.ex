@@ -1,7 +1,7 @@
 defmodule AwardsWeb.MessageController do
   use AwardsWeb, :controller
 
-  alias Awards.{Analytics, Messages}
+  alias Awards.{Analytics, Messages, Rerank}
 
   action_fallback AwardsWeb.FallbackController
 
@@ -19,7 +19,22 @@ defmodule AwardsWeb.MessageController do
         results: result.total
       })
 
-      json(conn, result)
+      json(conn, Map.put(result, :rerank, Rerank.enabled?()))
+    end
+  end
+
+  @doc "Reorders a page of search results by how well each message answers the query."
+  def rerank(conn, params) do
+    user_id = conn.assigns.user.id
+    started = System.monotonic_time(:millisecond)
+
+    with {:ok, order} <- Rerank.messages(params["query"], params["messages"]) do
+      Analytics.track_server("messages_reranked", user_id, %{
+        results: length(order),
+        ms: System.monotonic_time(:millisecond) - started
+      })
+
+      json(conn, %{order: order})
     end
   end
 

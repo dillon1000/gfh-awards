@@ -869,6 +869,15 @@ defmodule Awards.Voting do
        else: {:error, :invalid, "Scores go from 1 to #{award.score_max}."}
   end
 
+  defp by_method("star", list, award) do
+    if Enum.all?(
+         list,
+         &(is_integer(&1["score"]) and &1["score"] >= 0 and &1["score"] <= award.score_max)
+       ),
+       do: {:ok, Enum.map(list, &clear(&1, ["score"]))},
+       else: {:error, :invalid, "Stars go from 0 to #{award.score_max}."}
+  end
+
   defp by_method("tier", list, award) do
     keys = award |> Award.tiers() |> Enum.map(& &1["key"])
 

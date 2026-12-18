@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="512" height="512" role="img" aria-labelledby="rankblocked-title" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <title id="rankblocked-title">Reranking messages. Search blocked.</title>
+  <style>
+    /* Restore the lens in 320 ms, then follow the 800 ms search transition. */
+    /* The diagonal is 244 units long. Its first 168 span the glass and
+       the last 76 form the handle. Both strokes meet at the same point. */
+    @media (prefers-reduced-motion: no-preference) {
+      .rankblocked-stage * {
+        animation-duration: 1.12s;
+        animation-fill-mode: both;
+        animation-timing-function: cubic-bezier(.36,0,.25,1);
+      }
+      .rankblocked-camera { animation-name: rankblocked-fade }
+      @keyframes rankblocked-fade {
+        0% { transform: translate(128px,128px) scale(1.62); opacity: 1; animation-timing-function: cubic-bezier(.25,0,.25,1) }
+        28.57% { transform: translate(114px,114px) scale(1); opacity: 1 }
+        54.29%, 100% { transform: translate(117px,117px) scale(.74); opacity: 0 }
+      }
+      .rankblocked-lens { animation-name: rankblocked-center }
+      @keyframes rankblocked-center {
+        0% { transform: translate(128px,128px) scale(1.37); opacity: 0 }
+        8% { opacity: 0 }
+        28.57%, 37.14% { transform: translate(114px,114px) scale(1); opacity: 1 }
+        82.86% { transform: translate(128px,128px) scale(1.148) }
+        100% { transform: translate(128px,128px) scale(1.13) }
+      }
+      /* Match the handle speed on both sides of the rim. */
+      .rankblocked-handle { animation-name: rankblocked-invert }
+      @keyframes rankblocked-invert {
+        0% { stroke-dasharray: 8 250; stroke-dashoffset: -168 }
+        28.57% { stroke-dasharray: 76 250; stroke-dashoffset: -168; animation-timing-function: cubic-bezier(.48,0,.7,.43) }
+        56.43% { stroke-dasharray: 0 250; stroke-dashoffset: -168; animation-timing-function: cubic-bezier(.32,.43,.22,1) }
+        100% { stroke-dasharray: 168 250; stroke-dashoffset: 0 }
+      }
+    }
+  </style>
+  <defs>
+    <path id="rankblocked-bubble" d="M-19-26h38a21 21 0 0 1 0 42v11L2 16h-21a21 21 0 0 1 0-42Z"/>
+    <!-- Cut the dots out of the solid layer so the pale fill shows through. -->
+    <mask id="rankblocked-dots" maskUnits="userSpaceOnUse" x="-45" y="-32" width="90" height="65">
+      <rect x="-45" y="-32" width="90" height="65" fill="white"/>
+      <g fill="black">
+        <circle class="rankblocked-dot" cx="-17" cy="-5" r="5.5"/>
+        <circle class="rankblocked-dot" cy="-5" r="5.5"/>
+        <circle class="rankblocked-dot" cx="17" cy="-5" r="5.5"/>
+      </g>
+    </mask>
+  </defs>
+  <g class="rankblocked-stage">
+    <g class="rankblocked-camera" color="var(--search-accent, #4263ed)" transform="translate(128 128) scale(1.62)" opacity="0">
+      <g transform="scale(-1 1)">
+        <g class="rankblocked-left-y" transform="translate(0 32)">
+          <g class="rankblocked-left" transform="translate(14 0) scale(0.92)">
+            <use class="rankblocked-edge" href="#rankblocked-bubble" stroke="currentColor" stroke-width="9" fill="currentColor" fill-opacity=".12"/>
+            <use class="rankblocked-navy" href="#rankblocked-bubble" stroke="var(--search-ink, #18213b)" stroke-width="9" opacity="1"/>
+            <use class="rankblocked-left-ink" href="#rankblocked-bubble" mask="url(#rankblocked-dots)" fill="currentColor" opacity="0"/>
+            <path class="rankblocked-left-line" d="M-16-5h32" stroke="currentColor" stroke-width="9" opacity="1"/>
+          </g>
+        </g>
+      </g>
+      <g>
+        <g class="rankblocked-right-y" transform="translate(0 -25)">
+          <g class="rankblocked-right" transform="translate(13 0) scale(0.96)">
+            <use class="rankblocked-edge" href="#rankblocked-bubble" stroke="currentColor" stroke-width="9" fill="currentColor" fill-opacity=".12"/>
+            <use class="rankblocked-navy" href="#rankblocked-bubble" stroke="var(--search-ink, #18213b)" stroke-width="9" opacity="1"/>
+            <use class="rankblocked-right-ink" href="#rankblocked-bubble" mask="url(#rankblocked-dots)" fill="currentColor" opacity="1"/>
+            <path class="rankblocked-right-line" d="M-16-5h32" stroke="currentColor" stroke-width="9" opacity="0"/>
+          </g>
+        </g>
+      </g>
+    </g>
+    <g class="rankblocked-lens" transform="translate(128 128) scale(1.13)" stroke="var(--search-ink, #18213b)" stroke-width="12">
+      <circle r="84"/>
+      <path class="rankblocked-handle" d="M-59.397-59.397 113 113" pathLength="244" stroke-dasharray="168 250"/>
+    </g>
+  </g>
+</svg>

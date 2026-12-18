@@ -426,12 +426,12 @@ export const AwardEditor = Html.component({
                 props: {
                   label: "Method",
                   value: d.method,
-                  options: Method.literals.map((m) => ({ value: m, label: methodLabel(m) }))
+                  options: Method.literals.filter((m) => m !== "ranked" || award.method === "ranked").map((m) => ({ value: m, label: methodLabel(m) }))
                 },
                 onEmit: {
                   Picked: ({ value }) => {
                     const method = Method.literals.find((m) => m === value) ?? d.method
-                    return set({ method, ...(method === "plurality" ? { max_choices: 1 } : {}), ...(method === "text" && d.nominee_source === "nominations" ? { nominee_source: "fixed" } : {}) })
+                    return set({ method, ...(method === "plurality" ? { max_choices: 1 } : {}), ...(method === "star" ? { score_max: 5 } : {}), ...(method === "text" && d.nominee_source === "nominations" ? { nominee_source: "fixed" } : {}) })
                   }
                 }
               })
@@ -453,7 +453,7 @@ export const AwardEditor = Html.component({
               ]
             }),
           h.div.class("app-form-row").children(
-            d.method !== "plurality" && d.method !== "score" && d.method !== "tier" &&
+            d.method !== "plurality" && d.method !== "score" && d.method !== "star" && d.method !== "tier" &&
               Field(h, {
                 label: d.method === "text" ? "Answers per voter" : "Picks per voter",
                 id: "a-max",

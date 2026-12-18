@@ -23,7 +23,7 @@ Season:
 
 Award:
 { "id": 3, "season_id": 1, "slug": "funniest", "title": "Funniest Member", "description": "markdown", "emoji": "😂", "position": 0,
-  "method": "plurality" | "ranked" | "approval" | "score" | "tier" | "text",
+  "method": "plurality" | "star" | "approval" | "score" | "tier" | "text" | "ranked",   // ranked is legacy: new awards use star
   "ranked_mode": "irv" | "borda",   // ranked only: instant-runoff (default) or Borda count (N - rank points, N = number of nominees ranked on any ballot)
   "max_choices": 3,              // approval: max picks; ranked: max ranks; text: max answers per voter; plurality: 1; score/tier: ignored
   "score_max": 5,                // score method only (1..score_max)
@@ -64,6 +64,8 @@ Choice: { "nominee_id": "123" | "entry:42" | null, "rank": 1 | null, "score": 4 
 Ballot: { "award_id": 3, "choices": [Choice], "weight": 1.0, "updated_at": iso }
   plurality: exactly 1 choice. ranked: ordered list, rank 1..n. approval: up to max_choices, rank ignored.
   score: every choice has score 1..score_max.
+  star: every choice has score 0..score_max (5); unscored nominees count as 0. Top two star totals go to a runoff won by
+    the finalist more ballots starred higher; a tied runoff goes to the higher star total.
   tier: every choice has "tier" = one of award.tiers[].key; voters don't have to place everyone (unplaced = no points).
   text: no nominee_id; 1..max_choices choices each with "text" (trimmed, 1..text_max_length chars). Answers are grouped case/space/punctuation-insensitively in results.
   write-ins (nominee_source "open" with entry/mixed type): a choice may send { "text": "new entry" } with no nominee_id;
@@ -81,7 +83,9 @@ Results:
                   "tiers": { "S": 3.0, "A": 1.0 } | null,      // tier method: weighted placements per tier key
                   "average_tier": "A" | null }],             // tier method: tier nearest the weighted mean points
   "winners": ["123"],
-  "rounds": [ { "round": 1, "tallies": [{ "nominee_id": "123", "points": 10.0 }], "eliminated": ["999"] } ],   // ranked IRV only, else []
+  "rounds": [ { "round": 1, "tallies": [{ "nominee_id": "123", "points": 10.0 }], "eliminated": ["999"] } ],   // ranked IRV and star, else []
+  // star: round 1 is star totals (eliminated = everyone but the two finalists); round 2 is the runoff, with
+  // tallies = ballots preferring each finalist, "no_preference" = ballots that starred both equally, eliminated = the loser
   "answers": [{ "text": "Dillon", "variants": ["dillon", "Dillon!"], "count": 7, "points": 7.5, "share": 0.3, "rank": 1 }]   // text method only, else []
 }
 For the text method "standings" is [] and "winners" holds the winning answer texts.
@@ -136,7 +140,7 @@ GET  /api/seasons/:slug/results        → { "results": [Results] }   (every awa
 Search only covers channels both the member and the bot can view and read history in, worked out from roles and
 channel overwrites at the last member sync. Threads count when their parent channel does (private threads never do).
 GET /api/messages/channels → { "channels": [{ "id", "name", "type": "text" | "voice" | "announcement" | "stage" | "forum" | "media", "category": "name" | null, "nsfw": false }] }
-GET /api/messages/search?… → { "messages": [Message], "total": 1234, "offset": 0, "page_size": 25, "indexing": false, "retry_after": null }
+GET /api/messages/search?… → { "messages": [Message], "total": 1234, "offset": 0, "page_size": 25, "indexing": false, "retry_after": null, "rerank": true }
   Proxies Discord's guild message search. Lists may repeat the key or be comma-separated.
   content (≤1024 chars), author_id, mentions, mentions_role_id, replied_to_user_id, replied_to_message_id, channel_id (limited to readable channels),
   author_type (user | bot | webhook, "-" prefix to exclude), has (image | sound | video | file | sticker | embed | link | poll | snapshot, "-" prefix to exclude),
@@ -144,6 +148,11 @@ GET /api/messages/search?… → { "messages": [Message], "total": 1234, "offset
   pinned, mention_everyone, include_nsfw (true | false), after / before (ISO date or timestamp), slop (0..100),
   sort_by (timestamp | relevance), sort_order (asc | desc), offset (0..9975).
   indexing: true while Discord is still indexing (its 202); retry after retry_after seconds. 429 when Discord rate limits, 502 when it fails.
+  rerank: whether POST /api/messages/rerank is set up (OPENROUTER_API_KEY).
+POST /api/messages/rerank   body { "query": "text", "messages": [Message] } → { "order": [{ "id": "123", "score": 0.91 }] }
+  Orders up to 50 search results by how well each answers the query, best first, with Cohere Rerank 5 Pro through OpenRouter
+  (RERANK_MODEL overrides the model). An empty query keeps the order given, with null scores.
+  502 when reranking isn't set up or fails, 429 when OpenRouter rate limits.
 
 ## Members
 GET /api/members?q=&role=&limit=50&offset=0  → { "members": [Member], "total": 120 }

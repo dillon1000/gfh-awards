@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="512" height="512" role="img" aria-labelledby="rankfailed-title" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <title id="rankfailed-title">Reranking messages. Search failed.</title>
+  <style>
+    /* Restore the lens in 320 ms, then follow the 800 ms search transition. */
+    /* The handle slides along a radius as the radius turns upright.
+       The tip stays attached until the shaft shortens to leave a dot. */
+    @media (prefers-reduced-motion: no-preference) {
+      .rankfailed-stage * {
+        animation-duration: 1.12s;
+        animation-fill-mode: both;
+        animation-timing-function: cubic-bezier(.36,0,.25,1);
+      }
+      .rankfailed-camera { animation-name: rankfailed-fade }
+      @keyframes rankfailed-fade {
+        0% { transform: translate(128px,128px) scale(1.62); opacity: 1; animation-timing-function: cubic-bezier(.25,0,.25,1) }
+        28.57% { transform: translate(114px,114px) scale(1); opacity: 1 }
+        54.29%, 100% { transform: translate(117px,117px) scale(.74); opacity: 0 }
+      }
+      .rankfailed-lens { animation-name: rankfailed-center }
+      @keyframes rankfailed-center {
+        0% { transform: translate(128px,128px) scale(1.37); opacity: 0 }
+        8% { opacity: 0 }
+        28.57%, 37.14% { transform: translate(114px,114px) scale(1); opacity: 1 }
+        82.86% { transform: translate(128px,128px) scale(1.148) }
+        100% { transform: translate(128px,128px) scale(1.13) }
+      }
+      .rankfailed-axis { animation-name: rankfailed-turn }
+      @keyframes rankfailed-turn {
+        0%, 48.57% { transform: rotate(-45deg); animation-timing-function: cubic-bezier(.4,0,.25,1) }
+        86.43% { transform: rotate(1.8deg) }
+        100% { transform: rotate(0deg) }
+      }
+      .rankfailed-handle { animation-name: rankfailed-slide }
+      @keyframes rankfailed-slide {
+        0%, 28.57% { transform: translateY(84px); animation-timing-function: cubic-bezier(.48,0,.26,1) }
+        86.43% { transform: translateY(-42px) }
+        100% { transform: translateY(-40px) }
+      }
+      .rankfailed-stem { animation-name: rankfailed-shorten }
+      @keyframes rankfailed-shorten {
+        0% { stroke-dashoffset: 68 }
+        28.57%, 63.57% { stroke-dashoffset: 0 }
+        91.43%, 100% { stroke-dashoffset: 28 }
+      }
+      .rankfailed-point { animation-name: rankfailed-separate; transform-origin: 0 76px }
+      @keyframes rankfailed-separate {
+        0%, 28.57% { transform: scale(.66); opacity: 0 }
+        33%, 63.57% { transform: scale(.66); opacity: 1 }
+        86.43% { transform: scale(1.04) }
+        100% { transform: scale(1) }
+      }
+    }
+  </style>
+  <defs>
+    <path id="rankfailed-bubble" d="M-19-26h38a21 21 0 0 1 0 42v11L2 16h-21a21 21 0 0 1 0-42Z"/>
+    <!-- Cut the dots out of the solid layer so the pale fill shows through. -->
+    <mask id="rankfailed-dots" maskUnits="userSpaceOnUse" x="-45" y="-32" width="90" height="65">
+      <rect x="-45" y="-32" width="90" height="65" fill="white"/>
+      <g fill="black">
+        <circle class="rankfailed-dot" cx="-17" cy="-5" r="5.5"/>
+        <circle class="rankfailed-dot" cy="-5" r="5.5"/>
+        <circle class="rankfailed-dot" cx="17" cy="-5" r="5.5"/>
+      </g>
+    </mask>
+  </defs>
+  <g class="rankfailed-stage">
+    <g class="rankfailed-camera" color="var(--search-accent, #4263ed)" transform="translate(128 128) scale(1.62)" opacity="0">
+      <g transform="scale(-1 1)">
+        <g class="rankfailed-left-y" transform="translate(0 32)">
+          <g class="rankfailed-left" transform="translate(14 0) scale(0.92)">
+            <use class="rankfailed-edge" href="#rankfailed-bubble" stroke="currentColor" stroke-width="9" fill="currentColor" fill-opacity=".12"/>
+            <use class="rankfailed-navy" href="#rankfailed-bubble" stroke="var(--search-ink, #18213b)" stroke-width="9" opacity="1"/>
+            <use class="rankfailed-left-ink" href="#rankfailed-bubble" mask="url(#rankfailed-dots)" fill="currentColor" opacity="0"/>
+            <path class="rankfailed-left-line" d="M-16-5h32" stroke="currentColor" stroke-width="9" opacity="1"/>
+          </g>
+        </g>
+      </g>
+      <g>
+        <g class="rankfailed-right-y" transform="translate(0 -25)">
+          <g class="rankfailed-right" transform="translate(13 0) scale(0.96)">
+            <use class="rankfailed-edge" href="#rankfailed-bubble" stroke="currentColor" stroke-width="9" fill="currentColor" fill-opacity=".12"/>
+            <use class="rankfailed-navy" href="#rankfailed-bubble" stroke="var(--search-ink, #18213b)" stroke-width="9" opacity="1"/>
+            <use class="rankfailed-right-ink" href="#rankfailed-bubble" mask="url(#rankfailed-dots)" fill="currentColor" opacity="1"/>
+            <path class="rankfailed-right-line" d="M-16-5h32" stroke="currentColor" stroke-width="9" opacity="0"/>
+          </g>
+        </g>
+      </g>
+    </g>
+    <g class="rankfailed-lens" transform="translate(128 128) scale(1.13)" color="var(--search-ink, #18213b)" stroke="currentColor" stroke-width="12">
+      <circle r="84"/>
+      <g class="rankfailed-axis">
+        <g class="rankfailed-handle" transform="translate(0 -40)">
+          <path class="rankfailed-stem" d="M0 0v76" stroke-dasharray="76 80" stroke-dashoffset="28"/>
+          <circle class="rankfailed-point" cy="76" r="9" fill="currentColor" stroke="none"/>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

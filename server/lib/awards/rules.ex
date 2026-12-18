@@ -118,7 +118,7 @@ defmodule Awards.Rules do
           %{
             name: "award.method",
             type: "text",
-            doc: "plurality, ranked, approval, score, tier or text."
+            doc: "plurality, star, ranked, approval, score, tier or text."
           },
           %{name: "award.nominee_type", type: "text", doc: "member, entry, mixed or message."},
           %{name: "season.slug", type: "text", doc: "Season slug."},

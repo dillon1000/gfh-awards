@@ -26,6 +26,8 @@ import {
   MessageChannels,
   MessageFilters,
   MessageSearchResult,
+  MessageRerank,
+  DiscordMessage,
   HiddenEntries
 } from "#domain/Api"
 import { Effect, Layer, Schema } from "effect"
@@ -316,6 +318,19 @@ export class SearchMessages extends Query.Service<SearchMessages>()("gfh/SearchM
   }))
 }
 
+/** Puts a page of search results in order of how well each answers the search. */
+export class RerankMessages extends Query.Service<RerankMessages>()("gfh/RerankMessages", {
+  args: { query: Schema.String, messages: Schema.Array(DiscordMessage) },
+  success: MessageRerank,
+  error: ApiError,
+  staleTime: "10 minutes"
+}) {
+  static readonly layer = this.toLayer(Effect.gen(function*() {
+    const api = yield* Api
+    return ({ query, messages }) => api.request("POST", "/api/messages/rerank", MessageRerank, { query, messages })
+  }))
+}
+
 /** The text channels I can read, for the search's channel filter. */
 export class ListMessageChannels extends Query.Service<ListMessageChannels>()("gfh/ListMessageChannels", {
   success: MessageChannels,
@@ -347,6 +362,7 @@ export const QueriesLayer = Layer.mergeAll(
   ListDatasets.layer,
   ListUsers.layer,
   SearchMessages.layer,
+  RerankMessages.layer,
   ListHiddenEntries.layer,
   ListMessageChannels.layer
 ).pipe(Layer.provide(Api.layer))

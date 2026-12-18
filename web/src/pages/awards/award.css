@@ -230,6 +230,11 @@
 .app-standing-rank { display: inline-grid; place-items: center; width: 20px; flex-shrink: 0; font-size: var(--text-xs); color: var(--text-faint); font-variant-numeric: tabular-nums; }
 .app-standing-rank[data-place="1"] { color: var(--yellow); }
 .app-out-tag { font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 99px; background: var(--red-soft); color: var(--red-text); }
+.app-star-tag { font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 99px; background: var(--accent-soft); color: var(--accent-text); }
+.app-star-step { display: grid; gap: 8px; min-width: 0; }
+.app-star-step + .app-star-step { padding-top: 12px; border-top: 1px solid var(--line); }
+.app-star-title { margin: 0; font-size: var(--text-md); font-weight: 600; }
+.app-star-note { margin: 0; font-size: var(--text-sm); color: var(--text-dim); }
 .app-rounds { display: grid; gap: 10px; }
 .app-rounds-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .app-rounds-dots { display: flex; gap: 4px; list-style: none; margin: 0; padding: 0; }

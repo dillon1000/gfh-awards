@@ -2,7 +2,7 @@ defmodule Awards.Seasons.Award do
   use Ecto.Schema
   import Ecto.Changeset
 
-  @methods ~w(plurality ranked approval score tier text)
+  @methods ~w(plurality star ranked approval score tier text)
   @sources ~w(any_member nominations fixed open)
   @types ~w(member entry mixed message)
 

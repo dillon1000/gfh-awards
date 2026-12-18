@@ -25,6 +25,8 @@ export const methodLabel = (method: Method, mode: RankedMode = "irv"): string =>
       return "Pick one"
     case "approval":
       return "Approval"
+    case "star":
+      return "STAR"
     case "ranked":
       return mode === "borda" ? "Ranked choice · Borda" : "Ranked choice"
     case "score":
@@ -46,6 +48,8 @@ export const methodHelp = (award: Award): string => {
       return rankedModeOf(award) === "borda"
         ? `Rank up to ${award.max_choices}. Higher places earn more points.`
         : `Rank up to ${award.max_choices}. If your pick drops out, your vote moves to your next one.`
+    case "star":
+      return `Give each nominee 0 to ${award.score_max} stars. The two with the most stars go to a runoff, where your ballot backs whichever of them you starred higher.`
     case "score":
       return `Score each nominee from 1 to ${award.score_max}. Leave out anyone you don't want to score.`
     case "tier":

@@ -4,7 +4,7 @@ import {
   addEntry, awards, ballots, byId, DEFAULT_TIERS, entries, iso, ME, members, nextEntryId, nominations, nomineeIds, norm, plain, rand, roles, rules,
   seasons, syncRuns, type Award, type Ballot, type Choice, type Member, type Season
 } from "./data.ts"
-import { channels as messageChannels, messages, searchMessages } from "./messages.ts"
+import { channels as messageChannels, messages, rerankMessages, searchMessages } from "./messages.ts"
 import { evaluate, isTruthy, parse, RuleError, type Value } from "./rules.ts"
 
 /** The entry for a fake Discord message, made the first time someone picks it. */
@@ -188,10 +188,25 @@ const resultsJson = (a: Award) => {
   const votes = new Map<string, number>()
   const tiers = new Map<string, Record<string, number>>()
   const add = (id: string, p: number) => { pts.set(id, (pts.get(id) ?? 0) + p); votes.set(id, (votes.get(id) ?? 0) + 1) }
-  let rounds: Array<{ round: number; tallies: Array<{ nominee_id: string; points: number }>; eliminated: Array<string> }> = []
+  let rounds: Array<{ round: number; tallies: Array<{ nominee_id: string; points: number }>; eliminated: Array<string>; no_preference?: number }> = []
   let answers: Array<{ text: string; variants: Array<string>; count: number; points: number; share: number; rank: number }> = []
   if (a.method === "plurality" || a.method === "approval") for (const b of bs) for (const c of b.choices) add(c.nominee_id!, b.weight)
-  if (a.method === "score") for (const b of bs) for (const c of b.choices) add(c.nominee_id!, (c.score ?? 0) * b.weight)
+  if (a.method === "score" || a.method === "star") for (const b of bs) for (const c of b.choices) add(c.nominee_id!, (c.score ?? 0) * b.weight)
+  let starOrder: Array<string> = []
+  if (a.method === "star") {
+    const byStars = [...pts.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))
+    const [fa, fb] = byStars.map(([id]) => id)
+    const scoring = { round: 1, tallies: byStars.map(([nominee_id, p]) => ({ nominee_id, points: Math.round(p * 10) / 10 })), eliminated: byStars.slice(2).map(([id]) => id) }
+    if (fa !== undefined && fb !== undefined) {
+      let pa = 0, pb = 0, none = 0
+      const stars = (b: (typeof bs)[number], id: string) => b.choices.find((c) => c.nominee_id === id)?.score ?? 0
+      for (const b of bs) { const x = stars(b, fa), y = stars(b, fb); if (x > y) pa += b.weight; else if (y > x) pb += b.weight; else none += b.weight }
+      const aWins = pa > pb || (pa === pb && (pts.get(fa) ?? 0) >= (pts.get(fb) ?? 0))
+      const [w, l] = aWins ? [fa, fb] : [fb, fa]
+      rounds = [scoring, { round: 2, tallies: [{ nominee_id: w, points: aWins ? pa : pb }, { nominee_id: l, points: aWins ? pb : pa }], eliminated: [l], no_preference: none }]
+      starOrder = [w, l]
+    } else rounds = [scoring]
+  }
   if (a.method === "tier") {
     for (const b of bs) for (const c of b.choices) {
       const t = a.tiers.find((x) => x.key === c.tier)
@@ -243,6 +258,7 @@ const resultsJson = (a: Award) => {
   }
   const totalPoints = [...pts.values()].reduce((s, v) => s + v, 0) || 1
   const order = [...pts.entries()].sort((x, y) => y[1] - x[1])
+  if (starOrder.length > 0) order.sort((x, y) => (starOrder.indexOf(x[0]) + 1 || 99) - (starOrder.indexOf(y[0]) + 1 || 99))
   if (a.method === "ranked" && a.ranked_mode === "irv" && rounds.length > 0) {
     const elimOrder = rounds.flatMap((r) => r.eliminated)
     const last = rounds.at(-1)!.tallies.map((t) => t.nominee_id)
@@ -389,6 +405,7 @@ const datasets = () => [
 class HttpError extends Error {
   constructor(readonly status: number, readonly code: string, message: string, readonly details?: unknown) { super(message) }
 }
+const nap = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 const notFound = () => new HttpError(404, "not_found", "Not found")
 
 const readBody = (req: IncomingMessage) =>
@@ -536,7 +553,22 @@ const handle = async (method: string, path: string, query: URLSearchParams, req:
     }]
   }
   if (route("GET", /^\/api\/messages\/channels$/)) { requireUser(); return [200, { channels: messageChannels }] }
-  if (route("GET", /^\/api\/messages\/search$/)) { requireUser(); return [200, searchMessages(query)] }
+  if (route("GET", /^\/api\/messages\/search$/)) {
+    requireUser()
+    const words = query.get("content") ?? ""
+    await nap(300 + Math.random() * 900)
+    if (/\bratelimit\b/i.test(words)) throw new HttpError(429, "rate_limited", "Discord is busy. Try again in 3 seconds.")
+    if (/\bbreakit\b/i.test(words)) throw new HttpError(502, "unavailable", "Discord search failed: :timeout")
+    return [200, searchMessages(query)]
+  }
+  if (route("POST", /^\/api\/messages\/rerank$/)) {
+    requireUser()
+    const { query: text, messages: list } = body as { query?: string; messages?: Array<{ id: string; content?: string }> }
+    await nap(500 + Math.random() * 1200)
+    if (/\bslowdown\b/i.test(text ?? "")) throw new HttpError(429, "rate_limited", "Reranking is busy right now.")
+    if (/\bnosort\b/i.test(text ?? "")) throw new HttpError(502, "unavailable", "Reranking failed (500).")
+    return [200, { order: rerankMessages(text ?? "", list ?? []) }]
+  }
   if (route("GET", /^\/api\/roles$/)) {
     return [200, { roles: roles.map((r) => ({ ...r, member_count: members.filter((x) => x.roles.some((y) => y.id === r.id)).length })) }]
   }

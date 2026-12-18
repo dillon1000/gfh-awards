@@ -25,7 +25,54 @@ defmodule Awards.TallyTest do
     r = Tally.count(%Award{method: "ranked", ranked_mode: "irv"}, ballots)
     assert r.winners == ["a"]
     assert [%{eliminated: ["c"]}, %{eliminated: []}] = r.rounds
-    assert [%{nominee_id: "a", rank: 1}, %{nominee_id: "b", rank: 2}, %{nominee_id: "c", rank: 3}] = r.standings
+
+    assert [%{nominee_id: "a", rank: 1}, %{nominee_id: "b", rank: 2}, %{nominee_id: "c", rank: 3}] =
+             r.standings
+  end
+
+  test "star sends the top two scores to a runoff decided by preference" do
+    s = fn id, n -> c(id, %{"score" => n}) end
+
+    ballots =
+      List.duplicate(b([s.("a", 5), s.("b", 4), s.("c", 1)]), 3) ++
+        List.duplicate(b([s.("b", 5), s.("a", 0), s.("c", 3)]), 2) ++
+        [b([s.("a", 2), s.("b", 2)], 2.0)]
+
+    r = Tally.count(%Award{method: "star"}, ballots)
+    assert r.winners == ["a"]
+    assert [scoring, runoff] = r.rounds
+
+    assert [
+             %{nominee_id: "b", points: 26.0},
+             %{nominee_id: "a", points: 19.0},
+             %{nominee_id: "c", points: 9.0}
+           ] = scoring.tallies
+
+    assert scoring.eliminated == ["c"]
+    assert runoff.eliminated == ["b"]
+    assert runoff.no_preference == 2.0
+    assert [%{nominee_id: "a", points: 3.0}, %{nominee_id: "b", points: 2.0}] = runoff.tallies
+
+    assert [%{nominee_id: "a", rank: 1}, %{nominee_id: "b", rank: 2}, %{nominee_id: "c", rank: 3}] =
+             r.standings
+  end
+
+  test "a tied star runoff goes to the higher score" do
+    s = fn id, n -> c(id, %{"score" => n}) end
+
+    r =
+      Tally.count(%Award{method: "star"}, [
+        b([s.("a", 5), s.("b", 1)]),
+        b([s.("a", 2), s.("b", 3)])
+      ])
+
+    assert r.winners == ["a"]
+
+    r = Tally.count(%Award{method: "star"}, [b([s.("a", 3), s.("b", 3)])])
+    assert Enum.sort(r.winners) == ["a", "b"]
+
+    r = Tally.count(%Award{method: "star"}, [b([s.("a", 4)])])
+    assert r.winners == ["a"]
   end
 
   test "borda gives N - rank points" do

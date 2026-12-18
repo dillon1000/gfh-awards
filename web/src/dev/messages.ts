@@ -123,7 +123,7 @@ const list = (q: URLSearchParams, key: string) => q.getAll(key).flatMap((v) => v
 
 /** Filters the fake history the way Discord's search would, for the filters that make sense here. */
 export const searchMessages = (q: URLSearchParams) => {
-  const content = (q.get("content") ?? "").toLowerCase().trim()
+  const content = (q.get("content") ?? "").toLowerCase().replace(TRIGGERS, "").trim()
   const authors = list(q, "author_id")
   const mentioned = list(q, "mentions")
   const inChannels = list(q, "channel_id")
@@ -159,5 +159,24 @@ export const searchMessages = (q: URLSearchParams) => {
     return true
   })
   if (q.get("sort_order") === "asc") found.reverse()
-  return { messages: found.slice(offset, offset + 25), total: found.length, offset, page_size: 25, indexing: false, retry_after: null }
+  return { messages: found.slice(offset, offset + 25), total: found.length, offset, page_size: 25, indexing: false, retry_after: null, rerank: true }
+}
+
+/** Words that make the mock search or rerank fail, to see each state of the search illustration. */
+export const TRIGGERS = /\b(ratelimit|breakit|slowdown|nosort)\b/g
+
+/** A stand-in for the reranker: more shared words and letter pairs with the query rank higher. */
+export const rerankMessages = (query: string, list: ReadonlyArray<{ id: string; content?: string }>) => {
+  const words = query.toLowerCase().replace(TRIGGERS, "").split(/\W+/).filter((w) => w.length > 1)
+  const pairs = (t: string) => new Set(Array.from({ length: Math.max(0, t.length - 1) }, (_, i) => t.slice(i, i + 2)))
+  const want = pairs(words.join(" "))
+  return list
+    .map((m) => {
+      const text = (m.content ?? "").toLowerCase()
+      const have = pairs(text)
+      const shared = [...want].filter((p) => have.has(p)).length / Math.max(1, want.size)
+      const hits = words.filter((w) => text.includes(w)).length / Math.max(1, words.length)
+      return { id: m.id, score: Math.round((0.6 * hits + 0.4 * shared) * 1000) / 1000 }
+    })
+    .sort((a, b) => b.score - a.score)
 }

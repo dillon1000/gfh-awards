@@ -25,19 +25,31 @@ config :awards, AwardsWeb.Endpoint,
 
 discord = Application.get_env(:awards, :discord, [])
 
-config :awards, :discord,
-  Keyword.merge(discord,
-    bot_token: System.get_env("DISCORD_BOT_TOKEN") || System.get_env("DISCORD_TOKEN"),
-    client_id: System.get_env("DISCORD_CLIENT_ID", "1486179023351713882"),
-    client_secret: System.get_env("DISCORD_CLIENT_SECRET"),
-    guild_id: System.get_env("DISCORD_GUILD_ID", "1195421459502334032"),
-    admin_ids: System.get_env("ADMIN_DISCORD_IDS", "") |> String.split(~r/[\s,]+/, trim: true)
-  )
+config :awards,
+       :discord,
+       Keyword.merge(discord,
+         bot_token: System.get_env("DISCORD_BOT_TOKEN") || System.get_env("DISCORD_TOKEN"),
+         client_id: System.get_env("DISCORD_CLIENT_ID", "1486179023351713882"),
+         client_secret: System.get_env("DISCORD_CLIENT_SECRET"),
+         guild_id: System.get_env("DISCORD_GUILD_ID", "1195421459502334032"),
+         admin_ids:
+           System.get_env("ADMIN_DISCORD_IDS", "") |> String.split(~r/[\s,]+/, trim: true)
+       )
+
+rerank = Application.get_env(:awards, :rerank, [])
+
+config :awards,
+       :rerank,
+       Keyword.merge(rerank,
+         api_key: System.get_env("OPENROUTER_API_KEY"),
+         model: System.get_env("RERANK_MODEL")
+       )
 
 config :awards,
        :public_url,
        System.get_env("PUBLIC_URL") ||
-         (System.get_env("RAILWAY_PUBLIC_DOMAIN") && "https://" <> System.get_env("RAILWAY_PUBLIC_DOMAIN"))
+         (System.get_env("RAILWAY_PUBLIC_DOMAIN") &&
+            "https://" <> System.get_env("RAILWAY_PUBLIC_DOMAIN"))
 
 if config_env() == :prod do
   database_url =
@@ -68,7 +80,8 @@ if config_env() == :prod do
 
   host =
     (System.get_env("PHX_HOST") || System.get_env("RAILWAY_PUBLIC_DOMAIN") ||
-       (System.get_env("PUBLIC_URL") && URI.parse(System.get_env("PUBLIC_URL")).host) || "localhost")
+       (System.get_env("PUBLIC_URL") && URI.parse(System.get_env("PUBLIC_URL")).host) ||
+       "localhost")
     |> String.trim()
     |> String.replace(~r{^[a-z]+://}i, "")
     |> String.trim_trailing("/")

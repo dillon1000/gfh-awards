@@ -5,6 +5,9 @@ defmodule Awards.Tally do
   * plurality – the single choice gets the ballot's weight.
   * approval  – every choice gets the weight.
   * score     – every choice gets score × weight.
+  * star      – Score Then Automatic Runoff: stars add up like score, then the two highest go to a
+    runoff where each ballot counts for whichever of the two it starred higher. Ties in the runoff
+    go to the higher star total.
   * ranked    – instant-runoff (default): the lowest is eliminated each round until someone
     has a majority of the ballots still in play; or Borda: N - rank points with N nominees.
   * tier      – each placement earns its tier's points; nominees rank by weighted mean.
@@ -16,6 +19,7 @@ defmodule Awards.Tally do
   def count(%Award{method: "text"}, ballots), do: text(live(ballots))
   def count(%Award{method: "tier"} = award, ballots), do: tier(Award.tiers(award), live(ballots))
 
+  def count(%Award{method: "star"}, ballots), do: finish(star(live(ballots)), live(ballots))
   def count(%Award{method: "ranked", ranked_mode: "borda"}, ballots), do: finish(borda(live(ballots)), live(ballots))
   def count(%Award{method: method}, ballots), do: finish(points(method, live(ballots)), live(ballots))
 
@@ -54,6 +58,52 @@ defmodule Awards.Tally do
   defp borda(ballots) do
     n = ballots |> Enum.flat_map(fn b -> Enum.map(b.choices, & &1["nominee_id"]) end) |> Enum.uniq() |> length()
     {sum(ballots, fn b, c -> max(n - (c["rank"] || n), 0) * b.weight end), [], %{}}
+  end
+
+  defp star(ballots) do
+    totals = sum(ballots, fn b, c -> (c["score"] || 0) * b.weight end)
+
+    scoring = %{
+      round: 1,
+      eliminated: [],
+      tallies: totals |> Enum.sort_by(&{-elem(&1, 1), elem(&1, 0)}) |> Enum.map(fn {id, p} -> %{nominee_id: id, points: round4(p)} end)
+    }
+
+    case Enum.map(scoring.tallies, & &1.nominee_id) do
+      [a, b | rest] ->
+        stars = fn ballot, id -> Enum.find_value(ballot.choices, 0, &(&1["nominee_id"] == id && (&1["score"] || 0))) end
+
+        {pa, pb, none} =
+          Enum.reduce(ballots, {0.0, 0.0, 0.0}, fn ballot, {pa, pb, none} ->
+            case {stars.(ballot, a), stars.(ballot, b)} do
+              {x, y} when x > y -> {pa + ballot.weight, pb, none}
+              {x, y} when y > x -> {pa, pb + ballot.weight, none}
+              _ -> {pa, pb, none + ballot.weight}
+            end
+          end)
+
+        {winner, loser} =
+          cond do
+            pa > pb -> {[a], [b]}
+            pb > pa -> {[b], [a]}
+            totals[a] > totals[b] -> {[a], [b]}
+            totals[b] > totals[a] -> {[b], [a]}
+            true -> {[a, b], []}
+          end
+
+        runoff = %{
+          round: 2,
+          eliminated: loser,
+          no_preference: round4(none),
+          tallies: Enum.map(winner ++ loser, &%{nominee_id: &1, points: round4(if(&1 == a, do: pa, else: pb))})
+        }
+
+        order = Map.new(winner, &{&1, 0}) |> Map.merge(Map.new(loser, &{&1, 1})) |> Map.merge(Map.new(rest, &{&1, 2}))
+        {totals, [%{scoring | eliminated: rest}, runoff], order}
+
+      _ ->
+        {totals, [scoring], %{}}
+    end
   end
 
   defp tier(tiers, ballots) do
