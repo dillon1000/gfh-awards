@@ -93,6 +93,8 @@ defmodule Awards.Discord do
 
   def channel(id), do: get(bot(), "/channels/#{id}")
 
+  def emojis, do: get(bot(), "/guilds/#{config(:guild_id)}/emojis")
+
   def message(channel_id, id), do: get(bot(), "/channels/#{channel_id}/messages/#{id}")
 
   @doc """

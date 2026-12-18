@@ -5,7 +5,7 @@ defmodule Awards.Wrapped do
   half an hour.
   """
 
-  alias Awards.{Archive, Messages, Repo}
+  alias Awards.{Archive, Discord, Messages, Repo}
 
   @zone "America/Chicago"
   @cache __MODULE__
@@ -265,13 +265,16 @@ defmodule Awards.Wrapped do
       |> Enum.take(6)
       |> Enum.map(fn {w, n, lift} -> %{word: w, count: n, lift: Float.round(lift, 1)} end)
 
+    custom = guild_emoji()
+
     emoji =
       texts
-      |> Enum.flat_map(&emoji/1)
+      |> Enum.flat_map(&emoji(&1, custom))
       |> Enum.frequencies()
       |> Enum.sort_by(&(-elem(&1, 1)))
       |> Enum.take(5)
       |> Enum.map(fn {e, n} -> %{emoji: e, count: n} end)
+      |> decorate()
 
     swears =
       Enum.reduce(mine_words, 0, fn {w, n}, acc ->
@@ -291,14 +294,71 @@ defmodule Awards.Wrapped do
     |> List.flatten()
   end
 
-  defp emoji(text) do
-    custom =
-      Regex.scan(~r/<a?:(\w+):\d+>/u, text, capture: :all_but_first)
+  # Unicode emoji, and the server's own emoji, which the archive writes as :name:.
+  defp emoji(text, custom) do
+    tagged = Regex.scan(~r/<a?:(\w+):\d+>/u, text, capture: :all_but_first) |> List.flatten()
+
+    named =
+      Regex.scan(~r/(?<![\w<]):(\w{2,32}):(?!\d)/u, text, capture: :all_but_first)
       |> List.flatten()
-      |> Enum.map(&":#{&1}:")
+      |> Enum.filter(&Map.has_key?(custom, &1))
 
     unicode = Regex.scan(~r/\p{Extended_Pictographic}/u, text) |> List.flatten()
-    custom ++ unicode
+    Enum.map(tagged ++ named, &":#{&1}:") ++ unicode
+  end
+
+  # The server's custom emoji by name, so they can be counted and drawn.
+  defp guild_emoji do
+    cached({:emoji}, @word_ttl_ms, fn ->
+      case Discord.emojis() do
+        {:ok, list} when is_list(list) ->
+          Map.new(list, &{&1["name"], %{id: &1["id"], animated: &1["animated"] == true}})
+
+        _ ->
+          %{}
+      end
+    end)
+  end
+
+  # Custom emoji get their image: ":name:" from the archive, "<:name:id>" from reactions, or a bare
+  # name from older reaction logs. Counts for one emoji written different ways are merged.
+  defp decorate(list) do
+    custom = guild_emoji()
+
+    list
+    |> Enum.map(fn %{emoji: e} = item ->
+      case custom_emoji(e, custom) do
+        {name, id, animated} ->
+          ext = if animated, do: "gif", else: "webp"
+
+          item
+          |> Map.put(:emoji, ":#{name}:")
+          |> Map.put(:url, "https://cdn.discordapp.com/emojis/#{id}.#{ext}?size=96")
+
+        nil ->
+          item
+      end
+    end)
+    |> Enum.group_by(& &1.emoji)
+    |> Enum.map(fn {_, [first | _] = same} ->
+      %{first | count: same |> Enum.map(& &1.count) |> Enum.sum()}
+    end)
+    |> Enum.sort_by(&(-&1.count))
+  end
+
+  defp custom_emoji(e, custom) do
+    case Regex.run(~r/^<(a?):(\w+):(\d+)>$/u, e) do
+      [_, a, name, id] ->
+        {name, id, a == "a"}
+
+      _ ->
+        name = String.trim(e, ":")
+
+        case String.match?(name, ~r/^\w+$/u) && custom[name] do
+          %{id: id, animated: animated} -> {name, id, animated}
+          _ -> nil
+        end
+    end
   end
 
   # How often each word is used on the whole server that year, for picking a member's signature words.
@@ -379,7 +439,7 @@ defmodule Awards.Wrapped do
   defp sum(rows), do: rows |> Enum.map(&List.last/1) |> Enum.sum()
 
   defp emoji_counts(rows),
-    do: rows |> Enum.take(5) |> Enum.map(fn [e, n] -> %{emoji: e, count: n} end)
+    do: rows |> Enum.map(fn [e, n] -> %{emoji: e, count: n} end) |> decorate() |> Enum.take(5)
 
   # The bot's numbers aren't split by year, so they only show for the year it logged.
   defp bot_stats(user_id, year, perms) do
@@ -503,10 +563,12 @@ defmodule Awards.Wrapped do
 
     emoji =
       Repo.query!(
-        "SELECT emoji, count(*) FROM bot_reactions WHERE reacted_at >= $1 AND reacted_at < $2 GROUP BY 1 ORDER BY 2 DESC LIMIT 8",
+        "SELECT emoji, count(*) FROM bot_reactions WHERE reacted_at >= $1 AND reacted_at < $2 GROUP BY 1 ORDER BY 2 DESC LIMIT 30",
         [from, to]
       ).rows
       |> Enum.map(fn [e, n] -> %{emoji: e, count: n} end)
+      |> decorate()
+      |> Enum.take(8)
 
     %{
       year: year,

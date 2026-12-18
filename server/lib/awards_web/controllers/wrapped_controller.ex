@@ -4,11 +4,12 @@ defmodule AwardsWeb.WrappedController do
   alias Awards.{Members, Messages, Wrapped}
   alias AwardsWeb.Serial
 
-  @doc "My year and the server's year, from the channels I can read."
-  def show(conn, params) do
+  @year 2026
+
+  @doc "My 2026 and the server's 2026, from the channels I can read."
+  def show(conn, _params) do
     user_id = conn.assigns.user.id
-    years = Wrapped.years()
-    year = year(params["year"], years)
+    year = if @year in Wrapped.years(), do: @year
 
     if is_nil(year) do
       json(conn, %{year: nil, years: [], me: nil, server: nil, members: %{}, sources: %{}})
@@ -31,19 +32,12 @@ defmodule AwardsWeb.WrappedController do
 
       json(conn, %{
         year: year,
-        years: years,
+        years: [year],
         me: me,
         server: server,
         members: members,
         sources: Wrapped.sources()
       })
-    end
-  end
-
-  defp year(value, years) do
-    case value && Integer.parse(to_string(value)) do
-      {y, ""} -> if y in years, do: y, else: List.first(years)
-      _ -> List.first(years)
     end
   end
 

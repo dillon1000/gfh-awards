@@ -567,7 +567,7 @@ export const RulesTag = Query.Tag("rules")
 export const SyncTag = Query.Tag("sync")
 
 const WrappedCount = Schema.Struct({ id: Schema.String, count: Schema.Number })
-const WrappedEmoji = Schema.Struct({ emoji: Schema.String, count: Schema.Number })
+const WrappedEmoji = Schema.Struct({ emoji: Schema.String, count: Schema.Number, url: opt(Schema.String) })
 const WrappedChannel = Schema.Struct({ id: Schema.String, name: Schema.String, count: Schema.Number })
 const WrappedDay = Schema.Struct({ date: Schema.String, count: Schema.Number })
 const WrappedPeer = Schema.Struct({ id: Schema.String, affinity: Schema.Number, shared: Schema.Number })

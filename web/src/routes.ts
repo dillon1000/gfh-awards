@@ -21,7 +21,7 @@ export const AppRoute = Route.union({
     search: { season: Schema.optional(Schema.String) }
   }),
   Wrapped: Route.make("/wrapped", {
-    search: { year: Schema.optional(Schema.String), view: Schema.optional(Schema.String) }
+    search: { view: Schema.optional(Schema.String) }
   }),
   Admin: Route.make("/admin", {
     search: {

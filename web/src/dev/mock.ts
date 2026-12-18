@@ -576,7 +576,7 @@ const handle = async (method: string, path: string, query: URLSearchParams, req:
     const labels = { shameful: 910, cancellable: 644, harassment: 388, racist: 140, violent: 151, homophobic: 120 }
     return [200, {
       year: 2026,
-      years: [2026, 2025, 2024],
+      years: [2026],
       members: Object.fromEntries([ME, ...people].map((x) => [x.id, x])),
       sources,
       me: {

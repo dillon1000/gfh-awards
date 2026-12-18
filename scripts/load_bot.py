@@ -17,9 +17,16 @@ import psycopg
 
 MAX_SESSION = timedelta(hours=8)
 
+# Messages whose reactions were a test ("everyone react to this"), left out of every count.
+EXCLUDED_MESSAGES = {"1486212498834067506", "1486214039473356870"}
+
 
 def emoji_of(e):
-    return (e or {}).get("name") or "?"
+    """Unicode emoji as themselves; the server's own as <:name:id>, or <a:name:id> when animated."""
+    e = e or {}
+    if e.get("id"):
+        return f"<{'a' if e.get('animated') else ''}:{e.get('name') or '_'}:{e['id']}>"
+    return e.get("name") or "?"
 
 
 def reactions(src):
@@ -45,9 +52,9 @@ def reactions(src):
             span[0] = span[0] or at
             span[1] = at
     with src.cursor() as cur:
-        cur.execute('SELECT "sourceMessageId", "userId", "emojiName", "createdAt" FROM "StarboardReaction"')
-        for message_id, user_id, emoji, at in cur:
-            standing.setdefault((message_id, user_id, emoji or "?"), at)
+        cur.execute('SELECT "sourceMessageId", "userId", "emojiName", "emojiId", "createdAt" FROM "StarboardReaction"')
+        for message_id, user_id, name, emoji_id, at in cur:
+            standing.setdefault((message_id, user_id, emoji_of({"name": name, "id": emoji_id})), at)
     return standing, span
 
 
@@ -118,6 +125,7 @@ def main(src_url, dst_url):
     with psycopg.connect(src_url) as src:
         standing, span = reactions(src)
         sources["reactions"] = span
+        standing = {k: v for k, v in standing.items() if k[0] not in EXCLUDED_MESSAGES}
         print(f"  reactions: {len(standing)}")
 
         minutes, together, span = voice(src)

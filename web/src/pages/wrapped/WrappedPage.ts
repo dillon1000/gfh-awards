@@ -22,7 +22,6 @@ const WrappedMessage = UiSchema.TaggedEnum({
   Moved: { by: Schema.Number },
   Jumped: { to: Schema.Number },
   PickedView: { view: Schema.String },
-  PickedYear: { year: Schema.String },
   Revealed: {}
 })
 
@@ -70,10 +69,7 @@ export const WrappedPage = Html.component({
     me: { query: GetMe, args: () => ({}) },
     wrapped: {
       query: GetWrapped,
-      args: ({ props }) => {
-        const y = Number(props.route.search.year)
-        return { year: Number.isInteger(y) && y > 2000 ? y : null }
-      }
+      args: () => ({ year: null })
     }
   }
 }).make({
@@ -86,10 +82,6 @@ export const WrappedPage = Html.component({
       PickedView: ({ view }) =>
         $.evolve({ slide: 0, revealed: false }).run(
           Router.patchSearch(AppRoute, $.props.route, { view: view === "server" ? "server" : undefined }).pipe(Command.asNoop)
-        ),
-      PickedYear: ({ year }) =>
-        $.evolve({ slide: 0, revealed: false }).run(
-          Router.patchSearch(AppRoute, $.props.route, { year: year || undefined }).pipe(Command.asNoop)
         )
     }),
   head: ({ queries }) => [
@@ -115,7 +107,23 @@ export const WrappedPage = Html.component({
         }
         const message = (m: DiscordMessage | null | undefined) => m ? h.div.class("app-wr-message").children(MessageCard(h, m, { compact: true })) : null
 
-        const big = (text: string) => h.p.class("app-wr-big").children(text)
+        const emo = (e: { readonly emoji: string; readonly url?: string | null | undefined } | undefined) =>
+          e === undefined ? null
+          : e.url ? h.img.class("app-wr-emo").attrs({ src: e.url, alt: e.emoji, title: e.emoji, loading: "lazy" })
+          : h.span.class("app-wr-emo-text").children(e.emoji)
+
+        const big = (text: string) =>
+          h.p.class("app-wr-big").attr("aria-label", text).children(
+            [...text].map((ch, i) =>
+              /\d/.test(ch)
+                ? h.span.key(String(i)).class("app-wr-digit").attr("aria-hidden", "true").children(
+                  h.span.class("app-wr-strip").style({ "--d": ch, "--i": String(i) }).children(
+                    "0123456789".split("").map((d) => h.span.key(d).children(d))
+                  )
+                )
+                : h.span.key(String(i)).attr("aria-hidden", "true").children(ch)
+            )
+          )
         const line = (...children: ReadonlyArray<unknown>) => h.p.class("app-wr-line").children(...(children as Array<never>))
         const head = (text: string) => h.h2.class("app-wr-head").children(text)
 
@@ -211,7 +219,7 @@ export const WrappedPage = Html.component({
                   )),
                   vocab.emoji.length > 0 && line("Your emoji:"),
                   vocab.emoji.length > 0 && h.div.class("app-wr-emoji").children(vocab.emoji.map((e) =>
-                    h.span.key(e.emoji).children(h.strong(e.emoji), h.span(n(e.count)))
+                    h.span.key(e.emoji).children(h.strong(emo(e)), h.span(n(e.count)))
                   )),
                   vocab.swears > 0 && line(`You swore ${n(vocab.swears)} times.`)
                 ]
@@ -246,7 +254,7 @@ export const WrappedPage = Html.component({
                 body: [
                   head("People reacted"),
                   big(n(r.received)),
-                  line(`times to your messages${r.received_emoji[0] ? `, mostly with ${r.received_emoji[0].emoji}` : ""}. You gave out ${n(r.given)}${r.given_emoji[0] ? `, mostly ${r.given_emoji[0].emoji}` : ""}.`),
+                  line("times to your messages", r.received_emoji[0] ? ", mostly with " : "", emo(r.received_emoji[0]), `. You gave out ${n(r.given)}`, r.given_emoji[0] ? ", mostly " : "", emo(r.given_emoji[0]), "."),
                   fan && h.div.class("app-wr-duo").children(person(fan.id), h.span(h.strong(nameOf(fan.id)), ` was your biggest fan, with ${n(fan.count)} reactions.`)),
                   r.top && h.div.class("app-wr-caption").children(`Your most reacted message, ${n(r.top.count)} reactions`),
                   r.top && message(r.top.message)
@@ -308,7 +316,7 @@ export const WrappedPage = Html.component({
                     tile(h, "Your person", d.people?.[0] ? nameOf(d.people[0].id) : "–"),
                     tile(h, "Type", p?.name ?? "–"),
                     tile(h, "Top word", d.vocabulary?.signature[0]?.word ?? "–"),
-                    tile(h, "Top emoji", d.vocabulary?.emoji[0]?.emoji ?? "–")
+                    h.div.class("app-wr-tile").children(h.dt("Top emoji"), h.dd(d.vocabulary?.emoji[0] ? emo(d.vocabulary.emoji[0]) : "–"))
                   )
                 ),
                 Button(h, { variant: "primary" }).on("click", WrappedMessage.PickedView({ view: "server" })).children("See the server's year", Icon(h, "arrow-right", { size: 15 }))
@@ -393,9 +401,9 @@ export const WrappedPage = Html.component({
               key: "s-emoji",
               note: covered("reactions"),
               body: [
-                head(`${s.emoji[0]!.emoji} said it best`),
+                h.h2.class("app-wr-head").children(emo(s.emoji[0]), " said it best"),
                 line("The server's favourite reactions."),
-                h.div.class("app-wr-emoji").children(s.emoji.map((e) => h.span.key(e.emoji).children(h.strong(e.emoji), h.span(n(e.count)))))
+                h.div.class("app-wr-emoji").children(s.emoji.map((e) => h.span.key(e.emoji).children(h.strong(emo(e)), h.span(n(e.count)))))
               ]
             })
           }
@@ -439,13 +447,6 @@ export const WrappedPage = Html.component({
                 value: view,
                 options: [{ value: "me", label: "You" }, { value: "server", label: "The server" }],
                 onChange: (v) => WrappedMessage.PickedView({ view: v })
-              }),
-              value.years.length > 1 && Segmented(h, {
-                key: "wrapped-year",
-                label: "Year",
-                value: String(value.year),
-                options: value.years.slice(0, 4).map((y) => ({ value: String(y), label: String(y) })),
-                onChange: (y) => WrappedMessage.PickedYear({ year: y })
               })
             ]
           }),
@@ -465,7 +466,7 @@ export const WrappedPage = Html.component({
                     "data-done": i < at ? "" : undefined
                   }).on("click", WrappedMessage.Jumped({ to: i }))
                 )),
-                h.article.key(`${view}-${slide.key}`).class("app-wr-slide").attr("data-tone", String(at % 6)).children(
+                h.article.key(`${view}-${slide.key}`).class("app-wr-slide").children(
                   h.div.class("app-wr-body").children(...(slide.body as Array<never>)),
                   slide.note && h.p.class("app-wr-note").children(Icon(h, "info", { size: 13 }), slide.note)
                 ),
