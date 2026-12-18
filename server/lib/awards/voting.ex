@@ -148,18 +148,30 @@ defmodule Awards.Voting do
       end
 
     allowed = base == [] and rule_reasons == []
-    voting = s.season.status == "voting"
+    takes_nominations = s.award.nominee_source == "nominations" and s.award.method != "text"
+    awaiting = takes_nominations and nominations_scheduled?(s.season)
+    voting = s.season.status == "voting" and not awaiting
 
     nominating =
-      s.season.status in ["nominating", "voting"] and s.award.nominee_source == "nominations" and
-        s.award.method != "text"
+      s.season.status in ["nominating", "voting"] and takes_nominations and
+        nominations_open?(s.season)
 
     phase =
       cond do
-        voting or nominating -> []
-        s.season.status in ["closed", "published"] -> ["Voting has closed."]
-        s.season.status == "nominating" -> ["Voting opens after nominations."]
-        true -> ["This season hasn't opened yet."]
+        voting or nominating ->
+          []
+
+        awaiting and s.season.status == "voting" ->
+          ["Voting on this one opens when nominations close."]
+
+        s.season.status in ["closed", "published"] ->
+          ["Voting has closed."]
+
+        s.season.status == "nominating" ->
+          ["Voting opens after nominations."]
+
+        true ->
+          ["This season hasn't opened yet."]
       end
 
     %{
@@ -171,6 +183,15 @@ defmodule Awards.Voting do
       weight: if(allowed, do: Rules.weight(s.rules, env), else: 0.0)
     }
   end
+
+  defp nominations_open?(%{nominations_close_at: nil}), do: true
+  defp nominations_open?(season), do: nominations_scheduled?(season)
+
+  # Nominations have a close time that hasn't passed yet, so awards built from them wait to be voted on.
+  defp nominations_scheduled?(%{nominations_close_at: nil}), do: false
+
+  defp nominations_scheduled?(%{nominations_close_at: at}),
+    do: DateTime.compare(DateTime.utc_now(), at) == :lt
 
   @doc "Checks whether a member or entry may be nominated or voted for by `voter_id`."
   def nominee_check(nil, _voter_id, _scope, _action), do: {:error, "That nominee doesn't exist."}

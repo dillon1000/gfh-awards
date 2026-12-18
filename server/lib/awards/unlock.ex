@@ -1,7 +1,8 @@
 defmodule Awards.Unlock do
   @moduledoc """
   Wrapped and Who said it open once a member has voted on most of the awards they can vote on in
-  the latest season that has reached voting. Unlocks are cached for ten minutes; a locked result is
+  the latest season that has reached voting. Awards built from nominations don't count, since
+  their voting waits for nominations to close. Unlocks are cached for ten minutes; a locked result is
   checked fresh each time so a new ballot opens things straight away.
   """
 
@@ -49,7 +50,7 @@ defmodule Awards.Unlock do
         %{required: false, unlocked: true, voted: 0, needed: 0, total: 0, season: nil}
 
       season ->
-        awards = Seasons.awards(season.id)
+        awards = Enum.reject(Seasons.awards(season.id), &(&1.nominee_source == "nominations"))
 
         votable =
           if season.status == "voting",

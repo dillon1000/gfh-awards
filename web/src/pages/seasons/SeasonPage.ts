@@ -24,6 +24,11 @@ const myState = (award: Award, season: Season): { tone: "green" | "accent" | "ne
   if (me === null) return null
   if (season.status === "voting") {
     if (me.ballot !== null) return { tone: "green", label: "Voted" }
+    if (!me.can_vote && me.can_nominate) {
+      return me.my_nominations.length > 0
+        ? { tone: "green", label: `Nominated ${me.my_nominations.length}` }
+        : { tone: "accent", label: "Nominate" }
+    }
     return me.can_vote ? { tone: "accent", label: "Not voted yet" } : { tone: "neutral", label: "Can't vote" }
   }
   if (season.status === "nominating") {

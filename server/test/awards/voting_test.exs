@@ -97,6 +97,38 @@ defmodule Awards.VotingTest do
     assert %{can_nominate: false} = Voting.status("1", Voting.scope(a))
   end
 
+  test "awards built from nominations wait for nominations to close before voting", %{
+    season: season
+  } do
+    later = DateTime.add(DateTime.utc_now(), 3600)
+    {:ok, season} = Seasons.update_season(season, %{"nominations_close_at" => later})
+    nominated = award(season, %{"method" => "approval", "max_choices" => 2})
+
+    open =
+      award(season, %{
+        "method" => "approval",
+        "max_choices" => 2,
+        "nominee_source" => "any_member"
+      })
+
+    assert {:ok, _} = Voting.nominate("1", nominated, %{"nominee_id" => "2"})
+    waiting = Voting.status("4", Voting.scope(nominated))
+    refute waiting.can_vote
+    assert waiting.can_nominate
+    assert {:error, :ineligible, _} = Voting.cast("4", nominated, [%{"nominee_id" => "2"}])
+    assert Voting.status("4", Voting.scope(open)).can_vote
+
+    {:ok, _} =
+      Seasons.update_season(season, %{
+        "nominations_close_at" => DateTime.add(DateTime.utc_now(), -60)
+      })
+
+    closed = Voting.status("4", Voting.scope(Seasons.get_award(nominated.id)))
+    assert closed.can_vote
+    refute closed.can_nominate
+    assert {:ok, _} = Voting.cast("4", nominated, [%{"nominee_id" => "2"}])
+  end
+
   test "write-in entries can be nominated, voted for, merged and hidden", %{season: season} do
     {:ok, season} = Seasons.update_season(season, %{"status" => "nominating"})
 

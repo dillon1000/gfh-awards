@@ -23,6 +23,8 @@ import { StarExplainer } from "./StarExplainer.ts"
 import { ResultsView, revealText } from "./Results.ts"
 import { readableOn } from "./tierColor.ts"
 
+const closeFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+
 const sourceText = (award: Award) => {
   switch (award.nominee_source) {
     case "any_member":
@@ -157,6 +159,8 @@ export const AwardPage = Html.component({
           }
           if ((nominating || voting) && my?.can_nominate === true) {
             return h.div.class("app-stack").children(
+              voting && season.nominations_close_at !== null &&
+                h.p.class("app-count").children(`Voting on this one opens when nominations close, ${closeFormat.format(new Date(season.nominations_close_at))}.`),
               NominatePanel(h, { key: `nominate-${award.id}`, props: { award, nominees, viewerId: user?.id ?? null } }),
               h.section.class("app-panel").children(
                 h.div.class("app-panel-head").children(h.h2.class("ui-section").children("Nominated so far"), h.span.class("app-count").children(String(nominees.length))),
