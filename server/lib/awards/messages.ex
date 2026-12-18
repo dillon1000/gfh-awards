@@ -509,7 +509,8 @@ defmodule Awards.Messages do
 
   # Snapshots
 
-  defp context(raws, channels) do
+  @doc false
+  def context(raws, channels) do
     user_ids =
       raws
       |> Enum.flat_map(fn m ->

@@ -13,14 +13,16 @@ import { Segmented } from "../ui/Segmented.ts"
 import { Switch } from "../ui/Switch.ts"
 import { ChannelPicker } from "./ChannelPicker.ts"
 import { apiError, describeFailure } from "./common.ts"
-import { MessageCard } from "./DiscordMessage.ts"
+import { LabelTags, MessageCard } from "./DiscordMessage.ts"
 import { PeoplePicker } from "./PeoplePicker.ts"
 import { type ArtPhase, SearchArt } from "./SearchArt.ts"
 import "./message-search.css"
 
+const labelName = (l: string) => l.charAt(0).toUpperCase() + l.slice(1)
+
 const TextField = Schema.Literals(["link_hostname", "attachment_extension", "attachment_filename", "embed_provider", "slop", "after", "before"])
 type TextField = typeof TextField.Type
-const ChipGroup = Schema.Literals(["has", "embed_type", "author_type"])
+const ChipGroup = Schema.Literals(["has", "embed_type", "author_type", "labels"])
 type ChipGroup = typeof ChipGroup.Type
 const People = Schema.Literals(["from", "mentions", "replied"])
 
@@ -226,7 +228,11 @@ export const MessageSearch = Html.component({
   view: (h, model) => {
     const f = model.filters
     const results = h.queries.results
-    const channels = AsyncResult.isSuccess(h.queries.channels) ? h.queries.channels.value.channels : []
+    const channelInfo = AsyncResult.isSuccess(h.queries.channels) ? h.queries.channels.value : null
+    const channels = channelInfo?.channels ?? []
+    const labelOptions = channelInfo?.archive === true
+      ? (channelInfo.labels ?? []).map((l) => ({ value: l, label: labelName(l), icon: "tag" as IconName }))
+      : []
     const active = activeCount(f)
     const marked = new Set(h.props.marked)
 
@@ -286,6 +292,8 @@ export const MessageSearch = Html.component({
         Field(h, { label: "Has", hint: "Click once to require it, again to rule it out.", children: [chips("has", HAS, true)] }),
         Field(h, { label: "Embed type", children: [chips("embed_type", EMBEDS, false)] }),
         Field(h, { label: "Sent by", children: [chips("author_type", AUTHORS, true)] }),
+        labelOptions.length > 0 &&
+          Field(h, { label: "Labels", hint: "From the message archive. Click once to require a label, again to rule it out.", children: [chips("labels", labelOptions, true)] }),
         Field(h, {
           label: "When",
           children: [
@@ -393,6 +401,7 @@ export const MessageSearch = Html.component({
             h.span.class("app-count").children(
               value.total === 0 ? "No messages" : `${count(value.total)} message${value.total === 1 ? "" : "s"}`
             ),
+            value.source === "archive" && h.span.class("app-ms-ranked").children(Icon(h, "brain", { size: 13 }), "Searched by meaning"),
             order !== null && h.span.class("app-ms-ranked").children(Icon(h, "sparkle", { size: 13 }), "Sorted by best match")
           ),
           rerankError !== null &&
@@ -422,7 +431,8 @@ export const MessageSearch = Html.component({
                   action: taken || mine
                     ? []
                     : [Button(h, { size: "sm", variant: "primary" }).on("click", MessageSearchMessage.ClickedPick({ id: m.id })).children(h.props.actionLabel)]
-                })
+                }),
+                LabelTags(h, m)
               )
             })
           ),

@@ -257,6 +257,19 @@ export const channelLabel = (m: Pick<DiscordMessage, "channel_name" | "parent_na
  * A Discord message: author, channel and time, then its text, attachments, embeds, stickers, poll and
  * any forwarded message. `compact` keeps it to two lines for ballots and lists.
  */
+/** The archive's labels on a message, strongest first. */
+export const LabelTags = <M>(h: Html.H<M>, m: DiscordMessage) => {
+  const scores = m.label_scores ?? {}
+  const labels = [...(m.labels ?? [])].sort((a, b) => (scores[b] ?? 0) - (scores[a] ?? 0))
+  return labels.length > 0 &&
+    h.div.class("app-dm-labels").children(
+      labels.map((l) =>
+        h.span.key(l).class("app-dm-label").attr("title", scores[l] === undefined ? undefined : `${Math.round(scores[l] * 100)}% sure`)
+          .children(l.charAt(0).toUpperCase() + l.slice(1))
+      )
+    )
+}
+
 export const MessageCard = <M, A extends View.Children<M> = []>(h: Html.H<M>, m: DiscordMessage, options: {
   readonly compact?: boolean
   readonly action?: A

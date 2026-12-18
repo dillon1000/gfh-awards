@@ -103,3 +103,5 @@
   .app-dm-body, .app-dm-reply { padding-left: 0; }
   .app-dm-line { padding-left: 0; }
 }
+.app-dm-labels { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.app-dm-label { padding: 1px 7px; border-radius: 99px; font-size: 11px; font-weight: 500; color: var(--yellow); background: var(--yellow-soft); }

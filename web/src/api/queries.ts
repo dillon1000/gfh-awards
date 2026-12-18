@@ -27,6 +27,7 @@ import {
   MessageFilters,
   MessageSearchResult,
   MessageRerank,
+  MessageSuggestions,
   DiscordMessage,
   HiddenEntries
 } from "#domain/Api"
@@ -300,6 +301,7 @@ const messageQuery = (f: MessageFilters, offset: number) => {
     after: f.after,
     before: f.before,
     slop: f.slop,
+    labels: join(f.labels),
     ...sort,
     offset: offset === 0 ? null : offset
   })
@@ -328,6 +330,20 @@ export class RerankMessages extends Query.Service<RerankMessages>()("gfh/RerankM
   static readonly layer = this.toLayer(Effect.gen(function*() {
     const api = yield* Api
     return ({ query, messages }) => api.request("POST", "/api/messages/rerank", MessageRerank, { query, messages })
+  }))
+}
+
+/** Suggested messages for a message award, from channels I can read. */
+export class GetSuggestions extends Query.Service<GetSuggestions>()("gfh/GetSuggestions", {
+  args: { awardId: Schema.Number },
+  success: MessageSuggestions,
+  error: ApiError,
+  staleTime: "1 minute",
+  tags: [AwardsTag]
+}) {
+  static readonly layer = this.toLayer(Effect.gen(function*() {
+    const api = yield* Api
+    return ({ awardId }) => api.request("GET", `/api/awards/${awardId}/suggestions`, MessageSuggestions)
   }))
 }
 
@@ -363,6 +379,7 @@ export const QueriesLayer = Layer.mergeAll(
   ListUsers.layer,
   SearchMessages.layer,
   RerankMessages.layer,
+  GetSuggestions.layer,
   ListHiddenEntries.layer,
   ListMessageChannels.layer
 ).pipe(Layer.provide(Api.layer))

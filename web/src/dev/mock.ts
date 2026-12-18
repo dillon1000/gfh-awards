@@ -4,7 +4,7 @@ import {
   addEntry, awards, ballots, byId, DEFAULT_TIERS, entries, iso, ME, members, nextEntryId, nominations, nomineeIds, norm, plain, rand, roles, rules,
   seasons, syncRuns, type Award, type Ballot, type Choice, type Member, type Season
 } from "./data.ts"
-import { channels as messageChannels, messages, rerankMessages, searchMessages } from "./messages.ts"
+import { ARCHIVE_LABELS, channels as messageChannels, messages, rerankMessages, searchMessages, suggestMessages } from "./messages.ts"
 import { evaluate, isTruthy, parse, RuleError, type Value } from "./rules.ts"
 
 /** The entry for a fake Discord message, made the first time someone picks it. */
@@ -552,7 +552,12 @@ const handle = async (method: string, path: string, query: URLSearchParams, req:
       nominations: [...nomsBy.entries()].map(([id, count]) => ({ award: awardJson(awards.find((a) => a.id === id)!), count }))
     }]
   }
-  if (route("GET", /^\/api\/messages\/channels$/)) { requireUser(); return [200, { channels: messageChannels }] }
+  if (route("GET", /^\/api\/messages\/channels$/)) { requireUser(); return [200, { channels: messageChannels, archive: true, labels: ARCHIVE_LABELS }] }
+  if (route("GET", /^\/api\/awards\/(\d+)\/suggestions$/)) {
+    requireUser()
+    const a = findAward(m![1]!)
+    return [200, { messages: a.nominee_type === "message" ? suggestMessages(a.id) : [] }]
+  }
   if (route("GET", /^\/api\/messages\/search$/)) {
     requireUser()
     const words = query.get("content") ?? ""

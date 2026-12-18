@@ -36,3 +36,6 @@
 @media (max-width: 640px) {
   .app-ms-grid, .app-ms-dates { grid-template-columns: minmax(0, 1fr); }
 }
+.app-suggest { display: grid; gap: 8px; min-width: 0; }
+.app-suggest[hidden] { display: none; }
+.app-suggest-head { display: flex; align-items: center; gap: 6px; font-size: var(--text-sm); font-weight: 600; color: var(--text-dim); }

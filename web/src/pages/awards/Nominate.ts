@@ -11,6 +11,7 @@ import { MemberLine, SubjectView } from "../../components/common.ts"
 import { MessageCard } from "../../components/DiscordMessage.ts"
 import { MemberSearch } from "../../components/MemberSearch.ts"
 import { MessageSearch } from "../../components/MessageSearch.ts"
+import { MessageSuggestions } from "../../components/MessageSuggestions.ts"
 import { PeoplePicker } from "../../components/PeoplePicker.ts"
 import { Button, IconButton } from "../../ui/Button.ts"
 import { Field, Textarea } from "../../ui/Field.ts"
@@ -260,6 +261,18 @@ export const NominatePanel = Html.component({
           Picked: ({ message }) => NominateMessage.PickedMessage({ message }),
           Closed: () => NominateMessage.ClosedSearch()
         }
+      }),
+      type === "message" && model.message === null && MessageSuggestions(h, {
+        key: "nominate-suggestions",
+        props: {
+          awardId: award.id,
+          actionLabel: "Pick",
+          marked: nominees.flatMap((n) => n.entry?.message?.id ?? []),
+          markLabel: "Nominated",
+          blockedAuthor: award.allow_self_nomination ? null : h.props.viewerId,
+          blockedLabel: "Yours"
+        },
+        onEmit: { Picked: ({ message }) => NominateMessage.PickedMessage({ message }) }
       }),
       mine.length > 0 && h.div.class("app-mine").children(
         h.p.class("app-col-title").children("Your nominations"),

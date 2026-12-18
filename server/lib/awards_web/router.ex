@@ -74,6 +74,7 @@ defmodule AwardsWeb.Router do
     get "/messages/search", MessageController, :search
     get "/messages/channels", MessageController, :channels
     post "/messages/rerank", MessageController, :rerank
+    get "/awards/:id/suggestions", AwardController, :suggestions
     get "/members/:id", MemberController, :show
     get "/roles", MemberController, :roles
     get "/insights", InsightsController, :show
@@ -87,6 +88,7 @@ defmodule AwardsWeb.Router do
     delete "/seasons/:id", SeasonController, :delete
     post "/seasons/:id/awards", AwardController, :create
     post "/seasons/:id/awards/order", AwardController, :reorder
+    post "/seasons/:id/suggestions", AwardController, :suggest_season
     patch "/awards/:id", AwardController, :update
     delete "/awards/:id", AwardController, :delete
     post "/awards/:id/nominees", AwardController, :add_nominee

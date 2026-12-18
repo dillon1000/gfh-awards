@@ -61,7 +61,7 @@ defmodule AwardsWeb.Serial do
     }
   end
 
-  def award(a, stats, me \\ nil) do
+  def award(a, stats, me \\ nil, admin \\ false) do
     base = %{
       id: a.id,
       season_id: a.season_id,
@@ -84,6 +84,9 @@ defmodule AwardsWeb.Serial do
       allow_self_nomination: a.allow_self_nomination,
       stats: stats || %{nominees: 0, ballots: 0, nominations: 0}
     }
+
+    base =
+      if admin, do: Map.put(base, :search_description, a.search_description || ""), else: base
 
     if me, do: Map.put(base, :me, me), else: base
   end

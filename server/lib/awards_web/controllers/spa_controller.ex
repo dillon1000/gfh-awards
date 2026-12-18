@@ -10,7 +10,9 @@ defmodule AwardsWeb.SpaController do
       |> put_resp_header("cache-control", "no-cache")
       |> send_file(200, path)
     else
-      conn |> put_resp_content_type("text/plain") |> send_resp(200, "GFH Awards API is running. Frontend not built.")
+      conn
+      |> put_resp_content_type("text/plain")
+      |> send_resp(200, "GFH Awards API is running. Frontend not built.")
     end
   end
 end

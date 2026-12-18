@@ -421,6 +421,15 @@ defmodule Awards.Voting do
     end
   end
 
+  @doc "Ids of the messages already entered for an award, hidden ones included."
+  def message_ids(award_id) do
+    Repo.all(
+      from e in Entry,
+        where: e.award_id == ^award_id and not is_nil(e.message_id),
+        select: e.message_id
+    )
+  end
+
   @doc """
   Finds or creates the entry for a Discord message on this award. A new one is fetched from
   Discord, which also checks that `user_id` can read the channel it's in.

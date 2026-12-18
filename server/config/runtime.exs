@@ -36,6 +36,12 @@ config :awards,
            System.get_env("ADMIN_DISCORD_IDS", "") |> String.split(~r/[\s,]+/, trim: true)
        )
 
+embeddings = Application.get_env(:awards, :embeddings, [])
+
+config :awards,
+       :embeddings,
+       Keyword.merge(embeddings, api_key: System.get_env("OPENROUTER_API_KEY"))
+
 rerank = Application.get_env(:awards, :rerank, [])
 
 config :awards,

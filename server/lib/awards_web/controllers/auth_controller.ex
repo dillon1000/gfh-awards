@@ -24,7 +24,13 @@ defmodule AwardsWeb.AuthController do
         _ -> :ok
       end
 
-      Analytics.track_server("login", user.id, %{login_count: user.login_count}, AwardsWeb.Plugs.Session.meta(conn))
+      Analytics.track_server(
+        "login",
+        user.id,
+        %{login_count: user.login_count},
+        AwardsWeb.Plugs.Session.meta(conn)
+      )
+
       return_to = get_session(conn, :return_to) || "/"
 
       conn
@@ -58,8 +64,15 @@ defmodule AwardsWeb.AuthController do
       if URI.parse(configured).host == conn.host do
         configured
       else
-        proto = conn |> get_req_header("x-forwarded-proto") |> List.first() || Atom.to_string(conn.scheme)
-        port = if conn.port in [80, 443] or get_req_header(conn, "x-forwarded-proto") != [], do: "", else: ":#{conn.port}"
+        proto =
+          conn |> get_req_header("x-forwarded-proto") |> List.first() ||
+            Atom.to_string(conn.scheme)
+
+        port =
+          if conn.port in [80, 443] or get_req_header(conn, "x-forwarded-proto") != [],
+            do: "",
+            else: ":#{conn.port}"
+
         "#{proto}://#{conn.host}#{port}"
       end
 

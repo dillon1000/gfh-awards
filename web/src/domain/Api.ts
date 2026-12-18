@@ -185,7 +185,10 @@ export const DiscordMessage = Schema.Struct({
   mentions: Schema.Record(Schema.String, Schema.String),
   roles: Schema.Record(Schema.String, Schema.Struct({ name: Schema.String, color: opt(Schema.String) })),
   channels: Schema.Record(Schema.String, Schema.String),
-  deleted: opt(Schema.Boolean)
+  deleted: opt(Schema.Boolean),
+  labels: opt(Schema.Array(Schema.String)),
+  label_scores: opt(Schema.Record(Schema.String, Schema.Number)),
+  context: opt(Schema.String)
 })
 export type DiscordMessage = typeof DiscordMessage.Type
 
@@ -196,7 +199,8 @@ export const MessageSearchResult = Schema.Struct({
   page_size: Schema.Number,
   indexing: Schema.Boolean,
   retry_after: Schema.NullOr(Schema.Number),
-  rerank: Schema.Boolean
+  rerank: Schema.Boolean,
+  source: opt(Schema.Literals(["archive", "discord"]))
 })
 export type MessageSearchResult = typeof MessageSearchResult.Type
 
@@ -215,7 +219,14 @@ export const MessageChannel = Schema.Struct({
 })
 export type MessageChannel = typeof MessageChannel.Type
 
-export const MessageChannels = Schema.Struct({ channels: Schema.Array(MessageChannel) })
+export const MessageChannels = Schema.Struct({
+  channels: Schema.Array(MessageChannel),
+  archive: opt(Schema.Boolean),
+  labels: opt(Schema.Array(Schema.String))
+})
+
+/** Suggested messages for a message award. */
+export const MessageSuggestions = Schema.Struct({ messages: Schema.Array(DiscordMessage) })
 
 /** Filters for the message search, as the search sheet holds them. Lists go out comma-separated. */
 export const MessageFilters = Schema.Struct({
@@ -237,7 +248,8 @@ export const MessageFilters = Schema.Struct({
   after: Schema.String,
   before: Schema.String,
   sort: Schema.String,
-  slop: Schema.String
+  slop: Schema.String,
+  labels: Schema.Array(Schema.String)
 })
 export type MessageFilters = typeof MessageFilters.Type
 
@@ -260,7 +272,8 @@ export const EMPTY_FILTERS: MessageFilters = {
   after: "",
   before: "",
   sort: "newest",
-  slop: ""
+  slop: "",
+  labels: []
 }
 
 export const Entry = Schema.Struct({
@@ -313,6 +326,7 @@ export const Award = Schema.Struct({
   slug: Schema.String,
   title: Schema.String,
   description: Schema.NullOr(Schema.String),
+  search_description: opt(Schema.String),
   emoji: Schema.NullOr(Schema.String),
   position: Schema.Number,
   method: Method,

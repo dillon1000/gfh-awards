@@ -80,7 +80,7 @@ defmodule Awards.Rerank do
       author && "From: #{author}",
       where && "In: ##{where}",
       reply(m["reply"]),
-      text(m["content"]),
+      context(m["context"]) || text(m["content"]),
       for(f <- list(m["forwarded"]), do: text(f["content"])),
       for(a <- list(m["attachments"]), do: "Attachment: #{a["filename"]}"),
       for(e <- list(m["embeds"]), do: embed(e)),
@@ -113,6 +113,10 @@ defmodule Awards.Rerank do
     do: "Poll: #{q} (#{Enum.join(list(p["answers"]), ", ")})"
 
   defp poll(_), do: nil
+
+  # The archive's text with the messages around it, the message itself marked with >>.
+  defp context(s) when is_binary(s) and s != "", do: String.trim(s)
+  defp context(_), do: nil
 
   defp text(s) when is_binary(s), do: String.trim(s)
   defp text(_), do: nil

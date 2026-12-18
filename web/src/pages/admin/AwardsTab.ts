@@ -11,6 +11,7 @@ import { ToastProvider } from "effect/ui/kit"
 import { MemberLine, SubjectView } from "../../components/common.ts"
 import { MemberSearch } from "../../components/MemberSearch.ts"
 import { MessageSearch } from "../../components/MessageSearch.ts"
+import { MessageSuggestions } from "../../components/MessageSuggestions.ts"
 import { PeoplePicker } from "../../components/PeoplePicker.ts"
 import { Avatar } from "../../ui/Avatar.ts"
 import { Button, IconButton, LinkButton } from "../../ui/Button.ts"
@@ -30,6 +31,7 @@ const AwardDraft = Schema.Struct({
   slug: Schema.String,
   emoji: Schema.String,
   description: Schema.String,
+  search_description: Schema.String,
   method: Method,
   ranked_mode: RankedMode,
   max_choices: Schema.Number,
@@ -50,6 +52,7 @@ const draftOf = (a: Award): AwardDraft => ({
   slug: a.slug,
   emoji: a.emoji ?? "",
   description: a.description ?? "",
+  search_description: a.search_description ?? "",
   method: a.method,
   ranked_mode: rankedModeOf(a),
   max_choices: a.max_choices,
@@ -294,6 +297,18 @@ export const AwardEditor = Html.component({
                 }
               })
             ),
+          messages && MessageSuggestions(h, {
+            key: `admin-suggestions-${award.id}`,
+            props: {
+              awardId: award.id,
+              actionLabel: "Add",
+              marked: (nominees ?? []).flatMap((n) => n.entry?.message?.id ?? []),
+              markLabel: "Added",
+              blockedAuthor: null,
+              blockedLabel: ""
+            },
+            onEmit: { Picked: ({ message }) => EditorMessage.PickedMessage({ message }) }
+          }),
           d.nominee_type !== "entry" && !messages &&
             MemberSearch(h, {
               key: "add-member",
@@ -413,7 +428,14 @@ export const AwardEditor = Html.component({
             hint: `/s/${seasonSlug}/a/${award.id}-${d.slug}`,
             children: [Input(h, { id: "a-slug", mono: true, value: d.slug, invalid: !/^[a-z0-9-]+$/.test(d.slug), onInput: (slug) => set({ slug }) })]
           }),
-          Field(h, { label: "Description", id: "a-desc", hint: "Markdown: **bold**, *italics*, lists and links.", children: [Textarea(h, { id: "a-desc", value: d.description, rows: 3, onInput: (description) => set({ description }) })] })
+          Field(h, { label: "Description", id: "a-desc", hint: "Markdown: **bold**, *italics*, lists and links.", children: [Textarea(h, { id: "a-desc", value: d.description, rows: 3, onInput: (description) => set({ description }) })] }),
+          d.nominee_type === "message" &&
+            Field(h, {
+              label: "Search description",
+              id: "a-search",
+              hint: "Only admins see this. It's added to the title and description to find suggested messages, so describe what a winning message looks like.",
+              children: [Textarea(h, { id: "a-search", value: d.search_description, rows: 3, placeholder: "Unhinged takes that got ratioed, hot takes about food", onInput: (search_description) => set({ search_description }) })]
+            })
         )
       ),
       Box(h, { title: "Voting" }).children(

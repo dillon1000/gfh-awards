@@ -6,6 +6,8 @@ defmodule AwardsWeb.Admin.AwardController do
 
   action_fallback AwardsWeb.FallbackController
 
+  @suggest_fields [:title, :description, :search_description, :nominee_type]
+
   def create(conn, %{"id" => season_id} = params) do
     with %{} = season <- Seasons.get_season(season_id),
          {:ok, award} <- Seasons.create_award(season, Map.drop(params, ["id"])) do
@@ -14,16 +16,35 @@ defmodule AwardsWeb.Admin.AwardController do
         method: award.method
       })
 
-      conn |> put_status(201) |> json(%{award: Serial.award(award, nil)})
+      suggest(award)
+      conn |> put_status(201) |> json(%{award: Serial.award(award, nil, nil, true)})
     end
   end
 
   def update(conn, %{"id" => id} = params) do
     with %{} = award <- Seasons.get_award(id),
-         {:ok, award} <- Seasons.update_award(award, Map.drop(params, ["id", "season_id"])) do
-      json(conn, %{award: Serial.award(award, Seasons.award_stats([award.id])[award.id])})
+         {:ok, updated} <- Seasons.update_award(award, Map.drop(params, ["id", "season_id"])) do
+      if Map.take(updated, @suggest_fields) != Map.take(award, @suggest_fields),
+        do: suggest(updated)
+
+      json(conn, %{
+        award: Serial.award(updated, Seasons.award_stats([updated.id])[updated.id], nil, true)
+      })
     end
   end
+
+  @doc "Recomputes the season's suggested messages."
+  def suggest_season(conn, %{"id" => season_id}) do
+    with %{} = season <- Seasons.get_season(season_id),
+         {:ok, _} <- Awards.Archive.SuggestWorker.enqueue(season.id) do
+      send_resp(conn, 202, "")
+    end
+  end
+
+  defp suggest(%{nominee_type: "message", season_id: id}),
+    do: Awards.Archive.SuggestWorker.enqueue(id)
+
+  defp suggest(_), do: :ok
 
   def delete(conn, %{"id" => id}) do
     with %{} = award <- Seasons.get_award(id),

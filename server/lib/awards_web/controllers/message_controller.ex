@@ -1,7 +1,7 @@
 defmodule AwardsWeb.MessageController do
   use AwardsWeb, :controller
 
-  alias Awards.{Analytics, Messages, Rerank}
+  alias Awards.{Analytics, Archive, Messages, Rerank}
 
   action_fallback AwardsWeb.FallbackController
 
@@ -9,17 +9,21 @@ defmodule AwardsWeb.MessageController do
   def search(conn, params) do
     user_id = conn.assigns.user.id
 
-    with {:ok, result} <- Messages.search(user_id, params) do
+    archive? = Archive.handles?(params)
+    search = if archive?, do: &Archive.search/2, else: &Messages.search/2
+
+    with {:ok, result} <- search.(user_id, params) do
       Analytics.track_server("messages_searched", user_id, %{
         has_text: (params["content"] || "") != "",
         filters:
           params
           |> Map.drop(["content", "offset"])
           |> Enum.count(fn {_, v} -> v not in [nil, ""] end),
-        results: result.total
+        results: result.total,
+        source: if(archive?, do: "archive", else: "discord")
       })
 
-      json(conn, Map.put(result, :rerank, Rerank.enabled?()))
+      json(conn, result |> Map.put_new(:source, "discord") |> Map.put(:rerank, Rerank.enabled?()))
     end
   end
 
@@ -40,6 +44,10 @@ defmodule AwardsWeb.MessageController do
 
   @doc "The text channels the member can read, for the channel filter."
   def channels(conn, _params) do
-    json(conn, %{channels: Messages.readable_channels(conn.assigns.user.id)})
+    json(conn, %{
+      channels: Messages.readable_channels(conn.assigns.user.id),
+      archive: Archive.available?(),
+      labels: Archive.labels()
+    })
   end
 end

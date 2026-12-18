@@ -7,6 +7,7 @@ import { Html, HtmlCommand } from "effect/ui/html"
 import { ToastProvider } from "effect/ui/kit"
 import { SubjectView } from "../../components/common.ts"
 import { MessageSearch } from "../../components/MessageSearch.ts"
+import { MessageSuggestions } from "../../components/MessageSuggestions.ts"
 import { Button, IconButton } from "../../ui/Button.ts"
 import { Icon } from "../../ui/Icon.ts"
 import { Menu } from "../../ui/Menu.ts"
@@ -636,6 +637,18 @@ export const Ballot = Html.component({
       body,
       addYourOwn,
       addMessage,
+      addMessage && MessageSuggestions(h, {
+        key: "ballot-suggestions",
+        props: {
+          awardId: award.id,
+          actionLabel: "Add",
+          marked: [...nominees.flatMap((n) => n.entry?.message?.id ?? []), ...draft.messages.map((m) => m.id)],
+          markLabel: "On the list",
+          blockedAuthor: award.allow_self_vote ? null : viewerId,
+          blockedLabel: "Yours"
+        },
+        onEmit: { Picked: ({ message }) => BallotMessage.AddedMessage({ message }) }
+      }),
       h.div.class("app-ballot-bar").children(
         h.div.class("app-ballot-status").attr("aria-live", "polite").children(
           model.notice !== null

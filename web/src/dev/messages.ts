@@ -106,6 +106,44 @@ for (let i = 0; i < 140; i++) {
   })
 }
 
+export const ARCHIVE_LABELS = ["racist", "antisemitic", "homophobic", "transphobic", "sexist", "ableist", "shameful", "harassment", "violent", "cancellable"]
+const labelled = new Map<string, Record<string, number>>()
+messages.forEach((m, i) => {
+  if (m.author.bot || i % 4 !== 1) return
+  const a = ARCHIVE_LABELS[(i * 7) % ARCHIVE_LABELS.length]!
+  const scores: Record<string, number> = { [a]: 0.5 + ((i * 13) % 50) / 100 }
+  if (i % 3 === 0) scores["cancellable"] = 0.62
+  labelled.set(m.id, scores)
+})
+const archived = (m: MockMessage) => {
+  const scores = labelled.get(m.id) ?? {}
+  return { ...m, labels: Object.keys(scores), label_scores: scores, context: `#${m.channel_name}\n>> ${m.author.display_name}: ${m.content}`, attachments: [], embeds: [] }
+}
+
+/** The mock's archive search: loose word matching ranked by overlap, with label filters. */
+const searchArchive = (q: URLSearchParams, content: string, offset: number) => {
+  const words = content.split(/\s+/).filter((w) => w.length > 1)
+  const want = list(q, "labels").filter((l) => !l.startsWith("-"))
+  const not = list(q, "labels").filter((l) => l.startsWith("-")).map((l) => l.slice(1))
+  const authors = list(q, "author_id")
+  const found = messages
+    .filter((m) => !m.author.bot)
+    .filter((m) => authors.length === 0 || authors.includes(m.author.id))
+    .map((m) => {
+      const labels = Object.keys(labelled.get(m.id) ?? {})
+      const text = m.content.toLowerCase()
+      const hits = words.filter((w) => text.includes(w)).length
+      return { m, labels, score: words.length === 0 ? Math.max(0, ...Object.values(labelled.get(m.id) ?? {})) : hits + (text.length % 7) / 10 }
+    })
+    .filter((x) => (words.length === 0 || x.score >= 1) && (want.length === 0 || want.some((l) => x.labels.includes(l))) && !not.some((l) => x.labels.includes(l)))
+    .sort((a, b) => b.score - a.score)
+  return { messages: found.slice(offset, offset + 50).map((x) => archived(x.m)), total: found.length, offset, page_size: 50, indexing: false, retry_after: null, rerank: true, source: "archive" }
+}
+
+/** Six suggestions per award, never repeated across awards. */
+export const suggestMessages = (awardId: number) =>
+  messages.filter((m) => !m.author.bot).filter((_, i) => i % 9 === awardId % 9).slice(0, 6).map(archived)
+
 const has = (m: MockMessage, what: string) => {
   switch (what) {
     case "image": return m.attachments.some((a) => a.content_type.startsWith("image/"))
@@ -137,6 +175,7 @@ export const searchMessages = (q: URLSearchParams) => {
   const after = q.get("after")
   const before = q.get("before")
   const offset = Number(q.get("offset") ?? 0)
+  if (list(q, "labels").length > 0 || (q.get("sort_by") === "relevance" && content !== "")) return searchArchive(q, content, offset)
   const found = messages.filter((m) => {
     const ch = channels.find((c) => c.id === m.channel_id)!
     if (ch.nsfw && !nsfw) return false

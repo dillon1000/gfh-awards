@@ -24,7 +24,13 @@ defmodule AwardsWeb.AwardController do
         end
 
       json(conn, %{
-        award: Serial.award(award, Seasons.award_stats([award.id])[award.id], me),
+        award:
+          Serial.award(
+            award,
+            Seasons.award_stats([award.id])[award.id],
+            me,
+            conn.assigns.is_admin
+          ),
         season: Serial.season(season, nil),
         nominees: Enum.map(nominees, &Serial.nominee(&1, members, roles)),
         rules: Enum.map(scope.rules, &Serial.rule/1)
@@ -114,6 +120,26 @@ defmodule AwardsWeb.AwardController do
         []
     end)
     |> Members.by_ids()
+  end
+
+  @doc "Suggested messages for a message award, from channels the member can read."
+  def suggestions(conn, %{"id" => id}) do
+    with {:ok, award, _season} <- load(conn, id) do
+      messages =
+        cond do
+          award.nominee_type != "message" or not Awards.Archive.available?() ->
+            []
+
+          not Awards.Archive.suggested?(award.id) ->
+            Awards.Archive.SuggestWorker.enqueue(award.season_id)
+            []
+
+          true ->
+            Awards.Archive.suggestions(award, conn.assigns.user.id, Voting.message_ids(award.id))
+        end
+
+      json(conn, %{messages: messages})
+    end
   end
 
   defp load(conn, id) do

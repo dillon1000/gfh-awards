@@ -20,6 +20,7 @@ defmodule Awards.Seasons.Award do
     field :slug, :string
     field :title, :string
     field :description, :string, default: ""
+    field :search_description, :string, default: ""
     field :emoji, :string, default: "🏅"
     field :position, :integer, default: 0
     field :method, :string, default: "plurality"
@@ -53,6 +54,7 @@ defmodule Awards.Seasons.Award do
       :slug,
       :title,
       :description,
+      :search_description,
       :emoji,
       :position,
       :method,
@@ -88,6 +90,7 @@ defmodule Awards.Seasons.Award do
     |> Awards.Slug.ensure(:title)
     |> validate_required([:slug, :title, :method, :nominee_source])
     |> validate_length(:title, max: 120)
+    |> validate_length(:search_description, max: 2000)
     |> validate_format(:slug, ~r/^[a-z0-9][a-z0-9-]{0,62}$/)
     |> validate_inclusion(:method, @methods)
     |> validate_inclusion(:nominee_source, @sources)
@@ -181,6 +184,8 @@ defmodule Awards.Seasons.Award do
   end
 
   defp blank_description(cs) do
-    if is_nil(get_field(cs, :description)), do: put_change(cs, :description, ""), else: cs
+    Enum.reduce([:description, :search_description], cs, fn f, cs ->
+      if is_nil(get_field(cs, f)), do: put_change(cs, f, ""), else: cs
+    end)
   end
 end

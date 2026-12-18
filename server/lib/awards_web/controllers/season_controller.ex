@@ -20,7 +20,11 @@ defmodule AwardsWeb.SeasonController do
 
       json(conn, %{
         season: Serial.season(season, Seasons.season_stats([season.id])[season.id]),
-        awards: Enum.map(awards, &Serial.award(&1, stats[&1.id], me(&1, user_id))),
+        awards:
+          Enum.map(
+            awards,
+            &Serial.award(&1, stats[&1.id], me(&1, user_id), conn.assigns.is_admin)
+          ),
         rules: season.id |> Seasons.rules_for() |> Enum.map(&Serial.rule/1)
       })
     end
@@ -31,7 +35,10 @@ defmodule AwardsWeb.SeasonController do
       roles = Awards.Members.roles_by_id()
 
       json(conn, %{
-        results: season.id |> Seasons.awards() |> Enum.map(&Results.build(&1, season, conn.assigns.is_admin, roles))
+        results:
+          season.id
+          |> Seasons.awards()
+          |> Enum.map(&Results.build(&1, season, conn.assigns.is_admin, roles))
       })
     end
   end
@@ -47,6 +54,11 @@ defmodule AwardsWeb.SeasonController do
 
   def me(award, user_id) do
     scope = Voting.scope(award)
-    Serial.me(Voting.status(user_id, scope), Voting.my_ballot(award.id, user_id), Voting.my_nominations(award.id, user_id))
+
+    Serial.me(
+      Voting.status(user_id, scope),
+      Voting.my_ballot(award.id, user_id),
+      Voting.my_nominations(award.id, user_id)
+    )
   end
 end
