@@ -30,3 +30,7 @@ Expressions are evaluated on every request. For example, `voter.days_in_server >
 cd server && mix setup && mix test && mix phx.server
 cd web && npm i && npm run dev:mock
 ```
+
+## License
+
+MIT, see [LICENSE](LICENSE).
